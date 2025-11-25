@@ -76,7 +76,14 @@ class DatabaseManager {
 
 			$charset_collate = $wpdb->get_charset_collate();
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		// Only require upgrade.php if it exists (not in tests)
+		$upgrade_file = ABSPATH . 'wp-admin/includes/upgrade.php';
+		if ( file_exists( $upgrade_file ) ) {
+			require_once $upgrade_file;
+		} elseif ( ! function_exists( 'dbDelta' ) ) {
+			// If we're in tests and dbDelta doesn't exist, just return
+			return;
+		}
 
 		// parent can be string or integer. Integer in database as reference to parent. In fieldRegistry we can use string.
 

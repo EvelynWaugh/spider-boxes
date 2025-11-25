@@ -34,6 +34,7 @@ export interface DynamicField {
   description?: string;
   value: any;
   required?: boolean;
+  parent?: string;
   options?: Record<string, string>;
   min?: number;
   max?: number;
@@ -183,11 +184,13 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
               </SelectTrigger>
               <SelectContent>
                 {field.options &&
-                  Object.entries(field.options).map(([optionValue, optionLabel]) => (
-                    <SelectItem key={optionValue} value={optionValue}>
-                      {optionLabel}
-                    </SelectItem>
-                  ))}
+                  Object.entries(field.options)
+                    .filter(([optionValue]) => optionValue !== "")
+                    .map(([optionValue, optionLabel]) => (
+                      <SelectItem key={optionValue} value={optionValue}>
+                        {optionLabel}
+                      </SelectItem>
+                    ))}
               </SelectContent>
             </Select>
             {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}

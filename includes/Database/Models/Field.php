@@ -869,16 +869,20 @@ class Field implements ModelInterface {
 	 * @return bool
 	 */
 	public function is_valid() {
-		$field_registry = spider_boxes()->get_container()->get( 'fieldRegistry' );
-
-		// Check if field type exists
-		if ( ! $field_registry->field_type_exists( $this->get_attribute( 'type' ) ) ) {
+		// Check required attributes first
+		if ( empty( $this->get_attribute( 'type' ) ) || empty( $this->get_attribute( 'title' ) ) ) {
 			return false;
 		}
 
-		// Check required attributes
-		if ( empty( $this->get_attribute( 'type' ) ) || empty( $this->get_attribute( 'title' ) ) ) {
-			return false;
+		// Only check field registry if spider_boxes() is available (not in tests)
+		$spider_boxes = function_exists( 'spider_boxes' ) ? spider_boxes() : null;
+		if ( $spider_boxes && method_exists( $spider_boxes, 'get_container' ) ) {
+			$field_registry = $spider_boxes->get_container()->get( 'fieldRegistry' );
+
+			// Check if field type exists
+			if ( ! $field_registry->field_type_exists( $this->get_attribute( 'type' ) ) ) {
+				return false;
+			}
 		}
 
 		return apply_filters( 'spider_boxes_field_is_valid', true, $this );

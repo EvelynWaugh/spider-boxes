@@ -558,14 +558,7 @@ class Component implements ModelInterface {
 		return $this;
 	}
 
-	/**
-	 * Check if component is valid
-	 *
-	 * @return bool
-	 */
-	public function is_valid() {
-		return $this->validate( $this->attributes );
-	}
+
 
 	/**
 	 * Get custom validation rules for this component type

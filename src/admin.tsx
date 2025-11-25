@@ -1,8 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {AdminApp} from "@/components/AdminApp";
-import {ReviewsApp} from "@/components/ReviewsApp";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AdminApp } from "@/components/AdminApp";
+import { ReviewsApp } from "@/components/ReviewsApp";
+import { MetaboxApp } from "@/components/MetaboxApp";
 import "@/styles/admin.css";
 
 const queryClient = new QueryClient({
@@ -14,15 +15,19 @@ const queryClient = new QueryClient({
   },
 });
 
-// Admin App for main Spider Boxes page
+// Universal Metabox App for any registered section
 const mainAppRoot = document.getElementById("spider-boxes-main-app");
 if (mainAppRoot) {
+  const sectionId = mainAppRoot.dataset.sectionId || "example_section";
+  const context = (mainAppRoot.dataset.context || "post") as "post" | "comment" | "term";
+  const objectId = parseInt(mainAppRoot.dataset.objectId || "0", 10);
+
   ReactDOM.createRoot(mainAppRoot).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
-        <AdminApp />
+        <MetaboxApp sectionId={sectionId} context={context} objectId={objectId} />
       </QueryClientProvider>
-    </React.StrictMode>
+    </React.StrictMode>,
   );
 }
 
@@ -34,6 +39,6 @@ if (reviewsAppRoot) {
       <QueryClientProvider client={queryClient}>
         <ReviewsApp />
       </QueryClientProvider>
-    </React.StrictMode>
+    </React.StrictMode>,
   );
 }

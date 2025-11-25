@@ -47,21 +47,6 @@ if ( ! file_exists( $autoloader ) ) {
 require_once $autoloader;
 
 
-// Load Composer autoloader
-if ( file_exists( SPIDER_BOXES_PLUGIN_DIR . 'vendor/autoload.php' ) ) {
-	require_once SPIDER_BOXES_PLUGIN_DIR . 'vendor/autoload.php';
-} else {
-	add_action(
-		'admin_notices',
-		function () {
-			echo '<div class="notice notice-error"><p>';
-			echo esc_html__( 'Spider Boxes: Composer dependencies not found. Please run "composer install".', 'spider-boxes' );
-			echo '</p></div>';
-		}
-	);
-	return;
-}
-
 // Initialize plugin
 add_action(
 	'plugins_loaded',

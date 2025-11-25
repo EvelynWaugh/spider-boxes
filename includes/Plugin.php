@@ -10,6 +10,7 @@ namespace SpiderBoxes;
 use DI\Container;
 use DI\ContainerBuilder;
 use SpiderBoxes\Admin\AdminPages;
+use SpiderBoxes\Admin\ExampleMetabox;
 use SpiderBoxes\Core\FieldRegistry;
 use SpiderBoxes\Core\ComponentRegistry;
 use SpiderBoxes\Core\ComponentFactory;
@@ -81,6 +82,7 @@ class Plugin {
 				ComponentFactory::class     => \DI\autowire(),
 				SectionRegistry::class      => \DI\autowire(),
 				AdminPages::class           => \DI\autowire(),
+				ExampleMetabox::class       => \DI\autowire(),
 				RestRoutes::class           => \DI\autowire(),
 				ReviewsManager::class       => \DI\autowire(),
 
@@ -91,6 +93,7 @@ class Plugin {
 				'componentFactory'          => \DI\get( ComponentFactory::class ),
 				'sectionRegistry'           => \DI\get( SectionRegistry::class ),
 				'adminPages'                => \DI\get( AdminPages::class ),
+				'exampleMetabox'            => \DI\get( ExampleMetabox::class ),
 				'restRoutes'                => \DI\get( RestRoutes::class ),
 				'reviewsManager'            => \DI\get( ReviewsManager::class ),
 
@@ -122,11 +125,14 @@ class Plugin {
 
 			// Initialize core registries
 			$this->container->get( FieldRegistry::class );
-			// $this->container->get( ComponentRegistry::class );
-			// $this->container->get( SectionRegistry::class );
+			$this->container->get( ComponentRegistry::class );
+			$this->container->get( SectionRegistry::class );
 
 			// Initialize admin pages
 			$this->container->get( AdminPages::class );
+
+			// Initialize example metabox (conditionally based on settings)
+			$this->container->get( ExampleMetabox::class );
 
 			// Initialize WooCommerce integration if WooCommerce is active
 			if ( class_exists( 'WooCommerce' ) ) {

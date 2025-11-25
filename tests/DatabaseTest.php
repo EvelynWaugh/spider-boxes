@@ -20,31 +20,7 @@ class DatabaseTest extends TestCase {
 	 */
 	public function setUp(): void {
 		parent::setUp();
-
-		// Mock WordPress functions if needed
-		if ( ! function_exists( 'sanitize_key' ) ) {
-			function sanitize_key( $key ) {
-				return preg_replace( '/[^a-z0-9_-]/', '', strtolower( $key ) );
-			}
-		}
-
-		if ( ! function_exists( 'sanitize_text_field' ) ) {
-			function sanitize_text_field( $str ) {
-				return trim( strip_tags( $str ) );
-			}
-		}
-
-		if ( ! function_exists( 'sanitize_textarea_field' ) ) {
-			function sanitize_textarea_field( $str ) {
-				return trim( strip_tags( $str ) );
-			}
-		}
-
-		if ( ! function_exists( 'absint' ) ) {
-			function absint( $maybeint ) {
-				return abs( intval( $maybeint ) );
-			}
-		}
+		// WordPress functions are now mocked in bootstrap.php
 	}
 
 	/**

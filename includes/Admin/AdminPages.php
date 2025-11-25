@@ -104,16 +104,74 @@ class AdminPages {
 				'description' => esc_html__( 'Choose how custom field data should be stored.', 'spider-boxes' ),
 			)
 		);
+
+		add_settings_field(
+			'enable_example_metabox',
+			esc_html__( 'Enable Example Metabox', 'spider-boxes' ),
+			array( $this, 'render_checkbox_field' ),
+			'spider_boxes_settings',
+			'spider_boxes_general',
+			array(
+				'name'        => 'enable_example_metabox',
+				'description' => esc_html__( 'Enable example metabox on posts to demonstrate sections, components, and fields using PHP Registry approach.', 'spider-boxes' ),
+			)
+		);
 	}
 
 	/**
 	 * Render main admin page
 	 */
 	public function render_main_page() {
+		// Check if example metabox is enabled
+		$options = get_option( 'spider_boxes_options', array() );
+		$enabled = isset( $options['enable_example_metabox'] ) && '1' === $options['enable_example_metabox'];
+
+		/**
+		 * Filter the section ID to render on the main admin page
+		 *
+		 * @param string $section_id Default section ID to render
+		 */
+		$section_id = apply_filters( 'spider_boxes_main_page_section_id', 'example_section' );
+
+		/**
+		 * Filter the context for the metabox (post, comment, term)
+		 *
+		 * @param string $context Default context
+		 */
+		$context = apply_filters( 'spider_boxes_main_page_context', 'post' );
+
+		/**
+		 * Filter the object ID (post_id, comment_id, term_id)
+		 *
+		 * @param int $object_id Default object ID (0 for new)
+		 */
+		$object_id = apply_filters( 'spider_boxes_main_page_object_id', 0 );
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
-			<div id="spider-boxes-main-app"></div>
+			
+			<?php if ( $enabled ) : ?>
+				<div 
+					id="spider-boxes-main-app" 
+					data-section-id="<?php echo esc_attr( $section_id ); ?>"
+					data-context="<?php echo esc_attr( $context ); ?>"
+					data-object-id="<?php echo esc_attr( $object_id ); ?>"
+				></div>
+			<?php else : ?>
+				<div class="notice notice-info">
+					<p>
+						<?php
+						echo wp_kses_post(
+							sprintf(
+								/* translators: %s: settings page URL */
+								__( 'The example metabox is currently disabled. Enable it in <a href="%s">Spider Boxes Settings</a> to see the demonstration.', 'spider-boxes' ),
+								admin_url( 'admin.php?page=spider-boxes-settings' )
+							)
+						);
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

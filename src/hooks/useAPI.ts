@@ -1,4 +1,4 @@
-import {useCallback} from "react";
+import { useCallback } from "react";
 
 interface APIResponse<T = any> {
   data: T;
@@ -7,15 +7,11 @@ interface APIResponse<T = any> {
 }
 
 export const useAPI = () => {
-  const baseURL =
-    (window as any).spiderBoxesAdmin?.restUrl || "wp-json/spider-boxes/v1";
+  const baseURL = (window as any).spiderBoxesAdmin?.restUrl || "wp-json/spider-boxes/v1";
   const nonce = (window as any).spiderBoxesAdmin?.nonce || "";
 
   const request = useCallback(
-    async <T = any>(
-      endpoint: string,
-      options: RequestInit = {}
-    ): Promise<T> => {
+    async <T = any>(endpoint: string, options: RequestInit = {}): Promise<T> => {
       const url = `${baseURL}${endpoint}`;
 
       const headers: HeadersInit = {
@@ -32,10 +28,7 @@ export const useAPI = () => {
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(
-            errorData.message ||
-              `HTTP ${response.status}: ${response.statusText}`
-          );
+          throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
         }
         const data = await response.json();
 
@@ -58,14 +51,29 @@ export const useAPI = () => {
         throw new Error("An unexpected error occurred");
       }
     },
-    [baseURL, nonce]
+    [baseURL, nonce],
   );
 
   const get = useCallback(
-    <T = any>(endpoint: string): Promise<T> => {
-      return request<T>(endpoint, {method: "GET"});
+    <T = any>(endpoint: string, params?: Record<string, any>): Promise<T> => {
+      let url = endpoint;
+      if (params) {
+        const queryString = new URLSearchParams(
+          Object.entries(params).reduce(
+            (acc, [key, value]) => {
+              if (value !== undefined && value !== null) {
+                acc[key] = String(value);
+              }
+              return acc;
+            },
+            {} as Record<string, string>,
+          ),
+        ).toString();
+        url = `${endpoint}?${queryString}`;
+      }
+      return request<T>(url, { method: "GET" });
     },
-    [request]
+    [request],
   );
 
   const post = useCallback(
@@ -75,7 +83,7 @@ export const useAPI = () => {
         body: data ? JSON.stringify(data) : undefined,
       });
     },
-    [request]
+    [request],
   );
 
   const put = useCallback(
@@ -85,7 +93,7 @@ export const useAPI = () => {
         body: data ? JSON.stringify(data) : undefined,
       });
     },
-    [request]
+    [request],
   );
 
   const patch = useCallback(
@@ -95,19 +103,28 @@ export const useAPI = () => {
         body: data ? JSON.stringify(data) : undefined,
       });
     },
-    [request]
+    [request],
   );
 
   const del = useCallback(
     <T = any>(endpoint: string): Promise<T> => {
-      return request<T>(endpoint, {method: "DELETE"});
+      return request<T>(endpoint, { method: "DELETE" });
     },
-    [request]
+    [request],
   );
 
   // Review fields endpoints
   const getReviewFields = useCallback(async () => {
     return await request("/reviews/fields");
+  }, [request]);
+
+  // Example metabox endpoints
+  const getExampleMetaboxFields = useCallback(async () => {
+    return await request("/example-metabox/fields");
+  }, [request]);
+
+  const getExampleMetaboxStructure = useCallback(async () => {
+    return await request("/example-metabox/structure");
   }, [request]);
 
   return {
@@ -118,5 +135,7 @@ export const useAPI = () => {
     patch,
     del,
     getReviewFields,
+    getExampleMetaboxFields,
+    getExampleMetaboxStructure,
   };
 };

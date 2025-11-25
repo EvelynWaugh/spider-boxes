@@ -1,13 +1,6 @@
 {
-  "_FieldRenderer-f9cee68e.js": {
-    "file": "FieldRenderer-f9cee68e.js",
-    "imports": [
-      "_QueryClientProvider-14c10ab9.js"
-    ],
-    "isDynamicEntry": true
-  },
-  "_QueryClientProvider-14c10ab9.js": {
-    "file": "QueryClientProvider-14c10ab9.js"
+  "_QueryClientProvider-33e287b0.js": {
+    "file": "QueryClientProvider-33e287b0.js"
   },
   "src/admin.css": {
     "file": "admin.css",
@@ -19,7 +12,7 @@
     ],
     "file": "admin.js",
     "imports": [
-      "_QueryClientProvider-14c10ab9.js"
+      "_QueryClientProvider-33e287b0.js"
     ],
     "isEntry": true,
     "src": "src/admin.tsx"
@@ -34,7 +27,7 @@
     ],
     "file": "frontend.js",
     "imports": [
-      "_QueryClientProvider-14c10ab9.js"
+      "_QueryClientProvider-33e287b0.js"
     ],
     "isEntry": true,
     "src": "src/frontend.tsx"

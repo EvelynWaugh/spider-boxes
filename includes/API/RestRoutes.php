@@ -14,6 +14,10 @@ use SpiderBoxes\API\Controllers\ComponentController;
 use SpiderBoxes\API\Controllers\SectionTypeController;
 use SpiderBoxes\API\Controllers\SectionController;
 use SpiderBoxes\API\Controllers\ReviewController;
+use SpiderBoxes\API\Controllers\MetaboxController;
+use SpiderBoxes\Core\SectionRegistry;
+use SpiderBoxes\Core\ComponentRegistry;
+use SpiderBoxes\Core\FieldRegistry;
 
 /**
  * REST Routes Manager Class
@@ -35,9 +39,42 @@ class RestRoutes {
 	private $controllers = array();
 
 	/**
-	 * Constructor
+	 * Section Registry
+	 *
+	 * @var SectionRegistry
 	 */
-	public function __construct() {
+	private $section_registry;
+
+	/**
+	 * Component Registry
+	 *
+	 * @var ComponentRegistry
+	 */
+	private $component_registry;
+
+	/**
+	 * Field Registry
+	 *
+	 * @var FieldRegistry
+	 */
+	private $field_registry;
+
+	/**
+	 * Constructor
+	 *
+	 * @param SectionRegistry   $section_registry   Section registry.
+	 * @param ComponentRegistry $component_registry Component registry.
+	 * @param FieldRegistry     $field_registry     Field registry.
+	 */
+	public function __construct(
+		SectionRegistry $section_registry,
+		ComponentRegistry $component_registry,
+		FieldRegistry $field_registry
+	) {
+		$this->section_registry   = $section_registry;
+		$this->component_registry = $component_registry;
+		$this->field_registry     = $field_registry;
+
 		$this->init_controllers();
 		$this->register_routes();
 	}
@@ -56,6 +93,11 @@ class RestRoutes {
 				'section_type'   => new SectionTypeController(),
 				'section'        => new SectionController(),
 				'review'         => new ReviewController(),
+				'metabox'        => new MetaboxController(
+					$this->section_registry,
+					$this->component_registry,
+					$this->field_registry
+				),
 			)
 		);
 	}

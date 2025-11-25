@@ -668,14 +668,7 @@ class Section implements ModelInterface {
 		return $this;
 	}
 
-	/**
-	 * Check if section is valid
-	 *
-	 * @return bool
-	 */
-	public function is_valid() {
-		return $this->validate( $this->attributes );
-	}
+
 
 	/**
 	 * Get custom validation rules for this section type
