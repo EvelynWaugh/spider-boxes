@@ -92,7 +92,6 @@ public function render( $values = array() ) {
 
 	return apply_filters( 'spider_boxes_row_render', $content, $this->id, $this->config, $values );
 }
-
 	/**
 	 * Render column
 	 *
@@ -107,6 +106,16 @@ private function render_column( $column_id, $column_config, $values ) {
 
 	if ( ! $column_class_config || ! class_exists( $column_class_config['class_name'] ) ) {
 		return '<p>' . __( 'Column component not found', 'spider-boxes' ) . '</p>';
+	}
+
+	// Try to get as model first, then fallback to direct instantiation.
+	try {
+		$column_component = \SpiderBoxes\Database\Models\Component::find( $column_id );
+		if ( $column_component ) {
+			return $column_component->render( $values );
+		}
+	} catch ( \Exception $e ) {
+		// Fallback to direct instantiation if model not found.
 	}
 
 	$column_instance = new $column_class_config['class_name']( $column_id, $column_config );

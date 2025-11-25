@@ -43,12 +43,12 @@ class DatabaseManager {
 	public static function get_repository( $repository ) {
 		if ( ! isset( self::$repositories[ $repository ] ) ) {
 			$class_map = array(
-				'field'      => FieldRepository::class,
-				'field_type' => FieldTypeRepository::class,
-				// 'component'      => ComponentRepository::class,
-				// 'component_type' => ComponentTypeRepository::class,
-				// 'section'        => SectionRepository::class,
-				// 'section_type'   => SectionTypeRepository::class,
+				'field'          => FieldRepository::class,
+				'field_type'     => FieldTypeRepository::class,
+				'component'      => ComponentRepository::class,
+				'component_type' => ComponentTypeRepository::class,
+				'section'        => SectionRepository::class,
+				'section_type'   => SectionTypeRepository::class,
 			);
 
 			if ( ! isset( $class_map[ $repository ] ) ) {

@@ -125,11 +125,21 @@ class TabsComponent {
 	 * @return string
 	 */
 	private function render_tab_content( $tab_id, $tab_config, $values ) {
-		$component_registry = spider_boxes()->get_container()->get( 'SpiderBoxes\\Core\\ComponentRegistry' );
+		$component_registry = spider_boxes()->get_container()->get( 'componentRegistry' );
 		$tab_class_config   = $component_registry->get_component_type( 'tab' );
 
 		if ( ! $tab_class_config || ! class_exists( $tab_class_config['class_name'] ) ) {
 			return '<p>' . __( 'Tab component not found', 'spider-boxes' ) . '</p>';
+		}
+
+		// Try to get as model first, then fallback to direct instantiation.
+		try {
+			$tab_component = \SpiderBoxes\Database\Models\Component::find( $tab_id );
+			if ( $tab_component ) {
+				return $tab_component->render( $values );
+			}
+		} catch ( \Exception $e ) {
+			// Fallback to direct instantiation.
 		}
 
 		$tab_instance = new $tab_class_config['class_name']( $tab_id, $tab_config );
