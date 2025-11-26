@@ -1,6 +1,12 @@
 {
-  "_QueryClientProvider-33e287b0.js": {
-    "file": "QueryClientProvider-33e287b0.js"
+  "_QueryClientProvider-07b0add9.js": {
+    "file": "QueryClientProvider-07b0add9.js"
+  },
+  "_QueryClientProvider-50badbf2.js": {
+    "file": "QueryClientProvider-50badbf2.js"
+  },
+  "_QueryClientProvider-ed4a946f.js": {
+    "file": "QueryClientProvider-ed4a946f.js"
   },
   "src/admin.css": {
     "file": "admin.css",
@@ -12,7 +18,7 @@
     ],
     "file": "admin.js",
     "imports": [
-      "_QueryClientProvider-33e287b0.js"
+      "_QueryClientProvider-ed4a946f.js"
     ],
     "isEntry": true,
     "src": "src/admin.tsx"
@@ -27,7 +33,7 @@
     ],
     "file": "frontend.js",
     "imports": [
-      "_QueryClientProvider-33e287b0.js"
+      "_QueryClientProvider-ed4a946f.js"
     ],
     "isEntry": true,
     "src": "src/frontend.tsx"

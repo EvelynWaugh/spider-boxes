@@ -138,3 +138,531 @@
 		align-items: center;
 		gap: 0.5rem;
 	}
+
+	/* DateTime Picker Modern Styling */
+	.dynamic-field .react-datetime-picker {
+		width: 100%;
+	}
+
+	.dynamic-field .react-datetime-picker__wrapper {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid #d1d5db;
+		border-radius: 0.375rem;
+		box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+		background-color: #ffffff;
+		transition: all 0.2s ease;
+	}
+
+	.dynamic-field .react-datetime-picker__wrapper:hover {
+		border-color: #9ca3af;
+	}
+
+	.dynamic-field .react-datetime-picker__wrapper:focus-within {
+		outline: none;
+		border-color: #3b82f6;
+		box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		flex-grow: 1;
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup__input {
+		border: 0;
+		outline: none;
+		background-color: transparent;
+		font-size: 0.875rem;
+		color: #111827;
+		min-width: 0;
+		padding: 0.25rem;
+		transition: background-color 0.15s ease;
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup__input:focus {
+		outline: none;
+		background-color: #f3f4f6;
+		border-radius: 0.25rem;
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup__input:invalid {
+		background-color: transparent;
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup__leadingZero {
+		color: #9ca3af;
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup__divider {
+		color: #6b7280;
+		margin: 0 0.125rem;
+	}
+
+	.dynamic-field .react-datetime-picker__inputGroup__amPm {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: #374151;
+		text-transform: uppercase;
+		margin-left: 0.25rem;
+		padding: 0.125rem 0.25rem;
+		background-color: #f3f4f6;
+		border-radius: 0.25rem;
+		width: 40px;
+	}
+
+	.dynamic-field .react-datetime-picker__button {
+		border: 0;
+		background-color: transparent;
+		padding: 0.25rem;
+		cursor: pointer;
+		color: #6b7280;
+		transition: all 0.15s ease;
+		border-radius: 0.25rem;
+	}
+
+	.dynamic-field .react-datetime-picker__button:enabled:hover {
+		background-color: #f3f4f6;
+		color: #111827;
+	}
+
+	.dynamic-field .react-datetime-picker__button:disabled {
+		cursor: not-allowed;
+		opacity: 0.4;
+	}
+
+	.dynamic-field .react-datetime-picker__button svg {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.dynamic-field .react-datetime-picker__calendar {
+		position: absolute;
+		z-index: 50;
+		margin-top: 0.25rem;
+	}
+
+	.dynamic-field .react-datetime-picker__clock {
+		position: absolute;
+		z-index: 50;
+		margin-top: 0.25rem;
+	}
+
+	/* React Calendar Styling */
+	.dynamic-field .react-calendar {
+		border: 1px solid #e5e7eb;
+		border-radius: 0.5rem;
+		box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+		background-color: #ffffff;
+		padding: 0.75rem;
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, sans-serif;
+		max-width: 350px;
+	}
+
+	.dynamic-field .react-calendar__navigation {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 0.75rem;
+		height: 44px;
+	}
+
+	.dynamic-field .react-calendar__navigation button {
+		min-width: 44px;
+		background-color: transparent;
+		border: 0;
+		cursor: pointer;
+		color: #374151;
+		font-weight: 500;
+		font-size: 1rem;
+		padding: 0.5rem 0.75rem;
+		border-radius: 0.375rem;
+		transition: all 0.15s ease;
+	}
+
+	.dynamic-field .react-calendar__navigation button:disabled {
+		background-color: #f9fafb;
+		cursor: not-allowed;
+		opacity: 0.4;
+	}
+
+	.dynamic-field .react-calendar__navigation button:enabled:hover {
+		background-color: #eff6ff;
+		color: #2563eb;
+	}
+
+	.dynamic-field .react-calendar__month-view__weekdays {
+		text-align: center;
+		font-weight: 600;
+		font-size: 0.75rem;
+		color: #6b7280;
+		text-transform: uppercase;
+		margin-bottom: 0.25rem;
+	}
+
+	.dynamic-field .react-calendar__month-view__weekdays__weekday {
+		padding: 0.5rem;
+	}
+
+	.dynamic-field .react-calendar__month-view__weekdays__weekday abbr {
+		text-decoration: none;
+	}
+
+	.dynamic-field .react-calendar__tile {
+		background-color: transparent;
+		border: 0;
+		cursor: pointer;
+		text-align: center;
+		padding: 0.75rem;
+		font-size: 0.875rem;
+		color: #374151;
+		border-radius: 0.375rem;
+		transition: all 0.15s ease;
+		max-width: 100%;
+		aspect-ratio: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.dynamic-field .react-calendar__tile:enabled:hover {
+		background-color: #eff6ff;
+		color: #2563eb;
+	}
+
+	.dynamic-field .react-calendar__tile:enabled:focus {
+		background-color: #dbeafe;
+		outline: none;
+		box-shadow: 0 0 0 2px #3b82f6, 0 0 0 4px rgba(59, 130, 246, 0.2);
+	}
+
+	.dynamic-field .react-calendar__tile--now {
+		background-color: #fef3c7;
+		color: #92400e;
+		font-weight: 600;
+	}
+
+	.dynamic-field .react-calendar__tile--now:enabled:hover {
+		background-color: #fde68a;
+	}
+
+	.dynamic-field .react-calendar__tile--active {
+		background-color: #3b82f6;
+		color: #ffffff;
+		font-weight: 600;
+	}
+
+	.dynamic-field .react-calendar__tile--active:enabled:hover {
+		background-color: #2563eb;
+	}
+
+	.dynamic-field .react-calendar__tile--active:enabled:focus {
+		background-color: #2563eb;
+		box-shadow: 0 0 0 2px #1e40af, 0 0 0 4px rgba(30, 64, 175, 0.3);
+	}
+
+	.dynamic-field .react-calendar__tile--hasActive {
+		background-color: #dbeafe;
+	}
+
+	.dynamic-field .react-calendar__tile--range {
+		background-color: #dbeafe;
+		color: #1e40af;
+	}
+
+	.dynamic-field .react-calendar__tile--rangeStart,
+	.dynamic-field .react-calendar__tile--rangeEnd {
+		background-color: #3b82f6;
+		color: #ffffff;
+		font-weight: 600;
+	}
+
+	.dynamic-field .react-calendar__month-view__days__day--neighboringMonth {
+		color: #d1d5db;
+	}
+
+	.dynamic-field .react-calendar__year-view .react-calendar__tile,
+	.dynamic-field .react-calendar__decade-view .react-calendar__tile,
+	.dynamic-field .react-calendar__century-view .react-calendar__tile {
+		padding: 1rem;
+	}
+
+	/* React Clock Styling */
+	.dynamic-field .react-clock {
+		background-color: #ffffff;
+		border: 1px solid #e5e7eb;
+		border-radius: 0.5rem;
+		box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+		padding: 1rem;
+		display: block;
+		position: relative;
+	}
+
+	.dynamic-field .react-clock__face {
+		border: 2px solid #e5e7eb;
+		border-radius: 50%;
+	}
+
+	.dynamic-field .react-clock__hand {
+		transition: transform 0.2s ease;
+	}
+
+	.dynamic-field .react-clock__hand__body {
+		background-color: #3b82f6;
+	}
+
+	.dynamic-field .react-clock__mark {
+		background-color: #d1d5db;
+	}
+
+	.dynamic-field .react-clock__mark__number {
+		color: #374151;
+		font-weight: 500;
+		font-size: 0.875rem;
+	}
+
+	.dynamic-field .react-clock__second-hand__body {
+		background-color: #ef4444;
+	}
+
+	/* WYSIWYG Editor Styling (Draft.js) */
+	.dynamic-field .wysiwyg-field {
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, sans-serif;
+	}
+
+	.dynamic-field .wysiwyg-wrapper {
+		border-radius: 0.375rem;
+		overflow: hidden;
+	}
+
+	.dynamic-field .rdw-editor-toolbar {
+		padding: 0.5rem;
+		border: none;
+		background-color: #f9fafb;
+		margin-bottom: 0;
+	}
+
+	.dynamic-field .rdw-option-wrapper,
+	.dynamic-field .rdw-dropdown-wrapper {
+		border: 1px solid #e5e7eb;
+		background-color: #ffffff;
+		border-radius: 0.25rem;
+		margin: 0 0.125rem;
+		min-width: 32px;
+		height: 32px;
+		transition: all 0.15s ease;
+	}
+
+	.dynamic-field .rdw-option-wrapper:hover,
+	.dynamic-field .rdw-dropdown-wrapper:hover {
+		background-color: #f3f4f6;
+		border-color: #d1d5db;
+		box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+	}
+
+	.dynamic-field .rdw-option-wrapper:active,
+	.dynamic-field .rdw-option-active {
+		background-color: #3b82f6;
+		border-color: #3b82f6;
+		box-shadow: 0 1px 3px 0 rgba(59, 130, 246, 0.3);
+	}
+
+	.dynamic-field .rdw-option-active img,
+	.dynamic-field .rdw-option-wrapper:active img {
+		filter: brightness(0) invert(1);
+	}
+
+	.dynamic-field .rdw-dropdown-optionwrapper {
+		border: 1px solid #e5e7eb;
+		border-radius: 0.375rem;
+		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+		background-color: #ffffff;
+		overflow: hidden;
+	}
+
+	.dynamic-field .rdw-dropdownoption-default {
+		padding: 0.5rem 0.75rem;
+		transition: background-color 0.15s ease;
+	}
+
+	.dynamic-field .rdw-dropdownoption-default:hover {
+		background-color: #f3f4f6;
+	}
+
+	.dynamic-field .rdw-dropdownoption-active,
+	.dynamic-field .rdw-dropdownoption-highlighted {
+		background-color: #eff6ff;
+		color: #1e40af;
+	}
+
+	.dynamic-field .rdw-editor-main {
+		padding: 0.75rem 1rem;
+		min-height: 200px;
+		background-color: #ffffff;
+		color: #111827;
+		font-size: 0.875rem;
+		line-height: 1.5;
+	}
+
+	.dynamic-field .rdw-editor-main:focus-within {
+		outline: none;
+	}
+
+	.dynamic-field .public-DraftEditorPlaceholder-root {
+		color: #9ca3af;
+		position: absolute;
+		pointer-events: none;
+	}
+
+	.dynamic-field .public-DraftEditor-content {
+		min-height: 150px;
+	}
+
+	.dynamic-field .DraftEditor-root {
+		position: relative;
+	}
+
+	.dynamic-field .DraftEditor-editorContainer {
+		position: relative;
+	}
+
+	/* Draft.js content styling */
+	.dynamic-field .rdw-editor-main h1 {
+		font-size: 2em;
+		font-weight: 700;
+		margin: 0.67em 0;
+	}
+
+	.dynamic-field .rdw-editor-main h2 {
+		font-size: 1.5em;
+		font-weight: 600;
+		margin: 0.75em 0;
+	}
+
+	.dynamic-field .rdw-editor-main h3 {
+		font-size: 1.25em;
+		font-weight: 600;
+		margin: 0.83em 0;
+	}
+
+	.dynamic-field .rdw-editor-main h4 {
+		font-size: 1.125em;
+		font-weight: 600;
+		margin: 1em 0;
+	}
+
+	.dynamic-field .rdw-editor-main h5 {
+		font-size: 1em;
+		font-weight: 600;
+		margin: 1.17em 0;
+	}
+
+	.dynamic-field .rdw-editor-main h6 {
+		font-size: 0.875em;
+		font-weight: 600;
+		margin: 1.33em 0;
+	}
+
+	.dynamic-field .rdw-editor-main p {
+		margin: 0.5em 0;
+	}
+
+	.dynamic-field .rdw-editor-main blockquote {
+		border-left: 4px solid #3b82f6;
+		padding-left: 1rem;
+		margin: 1rem 0;
+		color: #6b7280;
+		font-style: italic;
+	}
+
+	.dynamic-field .rdw-editor-main pre {
+		background-color: #f3f4f6;
+		border: 1px solid #e5e7eb;
+		border-radius: 0.375rem;
+		padding: 1rem;
+		overflow-x: auto;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 0.875em;
+	}
+
+	.dynamic-field .rdw-editor-main ul,
+	.dynamic-field .rdw-editor-main ol {
+		margin: 0.5em 0;
+		padding-left: 2em;
+	}
+
+	.dynamic-field .rdw-editor-main li {
+		margin: 0.25em 0;
+	}
+
+	.dynamic-field .rdw-editor-main a {
+		color: #3b82f6;
+		text-decoration: underline;
+	}
+
+	.dynamic-field .rdw-editor-main a:hover {
+		color: #2563eb;
+	}
+
+	.dynamic-field .rdw-editor-main code {
+		background-color: #f3f4f6;
+		border: 1px solid #e5e7eb;
+		border-radius: 0.25rem;
+		padding: 0.125rem 0.375rem;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 0.875em;
+	}
+
+	.dynamic-field .rdw-link-modal,
+	.dynamic-field .rdw-image-modal,
+	.dynamic-field .rdw-emoji-modal,
+	.dynamic-field .rdw-colorpicker-modal {
+		border: 1px solid #e5e7eb;
+		border-radius: 0.5rem;
+		box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+		background-color: #ffffff;
+	}
+
+	.dynamic-field .rdw-link-modal-input,
+	.dynamic-field .rdw-image-modal-url-input {
+		border: 1px solid #d1d5db;
+		border-radius: 0.375rem;
+		padding: 0.5rem;
+		font-size: 0.875rem;
+		transition: border-color 0.15s ease;
+	}
+
+	.dynamic-field .rdw-link-modal-input:focus,
+	.dynamic-field .rdw-image-modal-url-input:focus {
+		outline: none;
+		border-color: #3b82f6;
+		box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+	}
+
+	.dynamic-field .rdw-link-modal-btn,
+	.dynamic-field .rdw-image-modal-btn {
+		border: 1px solid #d1d5db;
+		border-radius: 0.375rem;
+		padding: 0.5rem 1rem;
+		background-color: #ffffff;
+		color: #374151;
+		font-weight: 500;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+
+	.dynamic-field .rdw-link-modal-btn:hover,
+	.dynamic-field .rdw-image-modal-btn:hover {
+		background-color: #f3f4f6;
+		border-color: #9ca3af;
+	}
+
+	.dynamic-field .rdw-link-modal-btn:disabled,
+	.dynamic-field .rdw-image-modal-btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}

@@ -15,14 +15,26 @@ const queryClient = new QueryClient({
   },
 });
 
-// Universal Metabox App for any registered section
+// Admin App for main Spider Boxes page (Fields, Sections, Components and their types)
 const mainAppRoot = document.getElementById("spider-boxes-main-app");
 if (mainAppRoot) {
-  const sectionId = mainAppRoot.dataset.sectionId || "example_section";
-  const context = (mainAppRoot.dataset.context || "post") as "post" | "comment" | "term";
-  const objectId = parseInt(mainAppRoot.dataset.objectId || "0", 10);
-
   ReactDOM.createRoot(mainAppRoot).render(
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <AdminApp />
+      </QueryClientProvider>
+    </React.StrictMode>,
+  );
+}
+
+// Universal Metabox App for any registered section
+const exampleAppRoot = document.getElementById("spider-boxes-example-app");
+if (exampleAppRoot) {
+  const sectionId = exampleAppRoot.dataset.sectionId || "example_section";
+  const context = (exampleAppRoot.dataset.context || "post") as "post" | "comment" | "term";
+  const objectId = parseInt(exampleAppRoot.dataset.objectId || "0", 10);
+
+  ReactDOM.createRoot(exampleAppRoot).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
         <MetaboxApp sectionId={sectionId} context={context} objectId={objectId} />

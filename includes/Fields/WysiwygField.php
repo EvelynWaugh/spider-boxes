@@ -21,8 +21,10 @@ class WysiwygField extends BaseField {
 		return array_merge(
 			parent::get_defaults(),
 			array(
-				'type'     => 'wysiwyg',
-				'settings' => array(
+				'type'        => 'wysiwyg',
+				'rows'        => 10,
+				'placeholder' => 'Enter content...',
+				'settings'    => array(
 					'textarea_name' => '',
 					'textarea_rows' => 10,
 					'teeny'         => false,

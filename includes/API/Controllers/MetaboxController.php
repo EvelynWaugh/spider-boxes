@@ -193,9 +193,18 @@ class MetaboxController extends BaseController {
 
 			// Load existing meta value if object_id provided.
 			if ( $object_id > 0 ) {
-				$field_data['value'] = $this->get_meta_value( $context, $object_id, $field_id );
-			} elseif ( ! isset( $field_data['value'] ) ) {
-				$field_data['value'] = isset( $field_data['default'] ) ? $field_data['default'] : '';
+				$meta_value          = $this->get_meta_value( $context, $object_id, $field_id );
+				$field_data['value'] = $meta_value !== '' ? $meta_value : ( $field_data['default'] ?? null );
+			} else {
+				// Use default value from field config, ensuring proper type.
+				$default_value = $field_data['default'] ?? null;
+
+				// Fix array defaults for non-array field types.
+				if ( is_array( $default_value ) && ! in_array( $field_data['type'], array( 'repeater', 'multi-select' ), true ) ) {
+					$default_value = null;
+				}
+
+				$field_data['value'] = $default_value;
 			}
 
 			$fields_array[ $field_id ] = $field_data;

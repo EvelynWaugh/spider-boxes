@@ -1,6 +1,4 @@
-import React, { useCallback, useState, useEffect } from "react";
-
-import { FormApi } from "@tanstack/react-form";
+import React from "react";
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -11,10 +9,19 @@ import { StarIcon } from "@radix-ui/react-icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select";
 import TagsField from "@/components/ui/TagsField";
 import MediaField from "@/components/ui/MediaField";
+import WysiwygField from "@/components/ui/WysiwygField";
 
 import * as SelectRadix from "@radix-ui/react-select";
+import * as Checkbox from "@radix-ui/react-checkbox";
+import * as RadioGroup from "@radix-ui/react-radio-group";
+import * as Switch from "@radix-ui/react-switch";
 
-import { PlusIcon, ChevronDownIcon, CheckIcon } from "@radix-ui/react-icons";
+import { ChevronDownIcon, CheckIcon } from "@radix-ui/react-icons";
+
+import DateTimePicker from "react-datetime-picker";
+import "react-datetime-picker/dist/DateTimePicker.css";
+import "react-calendar/dist/Calendar.css";
+import "react-clock/dist/Clock.css";
 
 import { useFieldValidation } from "@/hooks/useFieldValidation";
 
@@ -53,7 +60,7 @@ interface DynamicFieldRendererProps {
   // value: any;
   onChange?: (value: any) => void; // Changed to a simpler callback
   // onChange: (fieldId: string, isMeta: boolean | undefined, value: any) => void;
-  formApi: FormApi<any, any>;
+  formApi: any; // TanStack Form API instance
   validationRules?: {
     required?: boolean;
     minLength?: number;
@@ -98,7 +105,7 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
           // onBlur: validateField,
         }}
       >
-        {(fieldApi) => {
+        {(fieldApi: any) => {
           // fieldApi provides everything: value, errors, and the change handler.
           // This is the clean, single-source-of-truth approach.
           return renderFieldInput(
@@ -235,12 +242,19 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
         );
       case "datetime":
         return (
-          <input
-            type="datetime-local"
-            value={currentValue ? new Date(currentValue).toISOString().slice(0, 16) : ""}
-            onChange={(e) => handleChange(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
-          />
+          <div>
+            <DateTimePicker
+              onChange={(value) => handleChange(value)}
+              value={currentValue && currentValue !== "" ? new Date(currentValue) : null}
+              format="y-MM-dd h:mm:ss a"
+              className="w-full"
+              calendarIcon={null}
+              clearIcon={null}
+              disableClock={false}
+              locale="en-US"
+            />
+            {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}
+          </div>
         );
 
       case "checkbox":
@@ -251,20 +265,21 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
             <div>
               <div className="space-y-2">
                 {Object.entries(field.options).map(([optionValue, optionLabel]) => (
-                  <label key={optionValue} className="flex items-center">
-                    <input
-                      type="checkbox"
+                  <label key={optionValue} className="flex items-center space-x-2">
+                    <Checkbox.Root
                       checked={selectedValues.includes(optionValue)}
-                      onChange={(e) => {
-                        const newValues = e.target.checked
-                          ? [...selectedValues, optionValue]
-                          : selectedValues.filter((v) => v !== optionValue);
+                      onCheckedChange={(checked) => {
+                        const newValues = checked ? [...selectedValues, optionValue] : selectedValues.filter((v) => v !== optionValue);
                         handleChange(newValues);
                       }}
                       onBlur={handleBlur}
-                      className="rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
-                    />
-                    <span className="ml-2">{optionLabel}</span>
+                      className="flex h-5 w-5 items-center justify-center rounded border border-gray-300 bg-white shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 data-[state=checked]:bg-primary-600 data-[state=checked]:border-primary-600"
+                    >
+                      <Checkbox.Indicator>
+                        <CheckIcon className="h-4 w-4 text-white" />
+                      </Checkbox.Indicator>
+                    </Checkbox.Root>
+                    <span className="text-sm">{optionLabel}</span>
                   </label>
                 ))}
               </div>
@@ -275,15 +290,18 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
           // Single checkbox
           return (
             <div>
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
+              <label className="flex items-center space-x-2">
+                <Checkbox.Root
                   checked={!!currentValue}
-                  onChange={(e) => handleChange(e.target.checked)}
+                  onCheckedChange={(checked) => handleChange(checked)}
                   onBlur={handleBlur}
-                  className="rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
-                />
-                <span className="ml-2">{field.title}</span>
+                  className="flex h-5 w-5 items-center justify-center rounded border border-gray-300 bg-white shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 data-[state=checked]:bg-primary-600 data-[state=checked]:border-primary-600"
+                >
+                  <Checkbox.Indicator>
+                    <CheckIcon className="h-4 w-4 text-white" />
+                  </Checkbox.Indicator>
+                </Checkbox.Root>
+                <span className="text-sm">{field.title}</span>
               </label>
               {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}
             </div>
@@ -291,39 +309,43 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
         }
       case "radio":
         return (
-          <div className="space-y-2">
-            {field.options &&
-              Object.entries(field.options).map(([optionValue, optionLabel]) => (
-                <label key={optionValue} className="flex items-center">
-                  <input
-                    type="radio"
-                    name={field.id}
-                    value={optionValue}
-                    checked={currentValue === optionValue}
-                    onChange={(e) => handleChange(e.target.value)}
-                    className="border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
-                  />
-                  <span className="ml-2">{optionLabel}</span>
-                </label>
-              ))}
+          <div>
+            <RadioGroup.Root
+              value={currentValue || ""}
+              onValueChange={(value) => handleChange(value)}
+              onBlur={handleBlur}
+              className="space-y-2"
+            >
+              {field.options &&
+                Object.entries(field.options).map(([optionValue, optionLabel]) => (
+                  <label key={optionValue} className="flex items-center space-x-2">
+                    <RadioGroup.Item
+                      value={optionValue}
+                      className="h-5 w-5 rounded-full border border-gray-300 bg-white shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 data-[state=checked]:border-primary-600"
+                    >
+                      <RadioGroup.Indicator className="flex items-center justify-center w-full h-full relative after:content-[''] after:block after:w-2.5 after:h-2.5 after:rounded-full after:bg-primary-600" />
+                    </RadioGroup.Item>
+                    <span className="text-sm">{optionLabel}</span>
+                  </label>
+                ))}
+            </RadioGroup.Root>
+            {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}
           </div>
         );
 
       case "switcher":
         return (
-          <button
-            type="button"
-            onClick={() => handleChange(!currentValue)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              currentValue ? "bg-primary-600" : "bg-gray-200"
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                currentValue ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
+          <div>
+            <Switch.Root
+              checked={!!currentValue}
+              onCheckedChange={(checked) => handleChange(checked)}
+              onBlur={handleBlur}
+              className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 data-[state=checked]:bg-primary-600 data-[state=unchecked]:bg-gray-200"
+            >
+              <Switch.Thumb className="inline-block h-4 w-4 transform rounded-full bg-white transition-transform data-[state=checked]:translate-x-6 data-[state=unchecked]:translate-x-1" />
+            </Switch.Root>
+            {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}
+          </div>
         );
 
       case "media":
@@ -338,6 +360,19 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
         return (
           <div>
             <TagsField value={currentValue} onChange={handleChange} placeholder={field.placeholder || "Enter tags..."} />
+            {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}
+          </div>
+        );
+
+      case "wysiwyg":
+        return (
+          <div>
+            <WysiwygField
+              value={currentValue || ""}
+              onChange={handleChange}
+              placeholder={field.placeholder || "Enter content..."}
+              minHeight={field.rows ? field.rows * 20 : 200}
+            />
             {showErrors && <div className="mt-1 text-sm text-red-600">{errors.join(", ")}</div>}
           </div>
         );

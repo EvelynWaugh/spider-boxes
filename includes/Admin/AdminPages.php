@@ -38,6 +38,16 @@ class AdminPages {
 		// Spider Product Reviews subpage
 		add_submenu_page(
 			'spider-boxes',
+			esc_html__( 'Example Metabox', 'spider-boxes' ),
+			esc_html__( 'Example Metabox', 'spider-boxes' ),
+			'manage_options',
+			'spider-boxes-example-metabox',
+			array( $this, 'render_example_metabox_page' )
+		);
+
+		// Spider Product Reviews subpage
+		add_submenu_page(
+			'spider-boxes',
 			esc_html__( 'Product Reviews', 'spider-boxes' ),
 			esc_html__( 'Product Reviews', 'spider-boxes' ),
 			'manage_options',
@@ -118,10 +128,23 @@ class AdminPages {
 		);
 	}
 
+
+		/**
+		 * Render main admin page
+		 */
+	public function render_main_page() {
+		?>
+		<div class="wrap">
+			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+			<div id="spider-boxes-main-app"></div>
+		</div>
+		<?php
+	}
+
 	/**
 	 * Render main admin page
 	 */
-	public function render_main_page() {
+	public function render_example_metabox_page() {
 		// Check if example metabox is enabled
 		$options = get_option( 'spider_boxes_options', array() );
 		$enabled = isset( $options['enable_example_metabox'] ) && '1' === $options['enable_example_metabox'];
@@ -152,7 +175,7 @@ class AdminPages {
 			
 			<?php if ( $enabled ) : ?>
 				<div 
-					id="spider-boxes-main-app" 
+					id="spider-boxes-example-app" 
 					data-section-id="<?php echo esc_attr( $section_id ); ?>"
 					data-context="<?php echo esc_attr( $context ); ?>"
 					data-object-id="<?php echo esc_attr( $object_id ); ?>"

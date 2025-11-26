@@ -424,7 +424,7 @@ class ExampleMetabox {
 				'context'     => 'post',
 				'format'      => 'Y-m-d H:i:s',
 				'enable_time' => true,
-				'default'     => '',
+				'default'     => null,
 			)
 		);
 
