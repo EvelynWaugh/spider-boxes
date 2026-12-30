@@ -1,72 +1,57 @@
 <?php
 /**
- * REST API Routes Manager
+ * REST route registrar.
  *
  * @package SpiderBoxes\API
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\API;
 
-use SpiderBoxes\API\Controllers\FieldTypeController;
-use SpiderBoxes\API\Controllers\FieldController;
-use SpiderBoxes\API\Controllers\ComponentTypeController;
 use SpiderBoxes\API\Controllers\ComponentController;
-use SpiderBoxes\API\Controllers\SectionTypeController;
-use SpiderBoxes\API\Controllers\SectionController;
+use SpiderBoxes\API\Controllers\ComponentTypeController;
+use SpiderBoxes\API\Controllers\FieldController;
+use SpiderBoxes\API\Controllers\FieldTypeController;
 use SpiderBoxes\API\Controllers\ReviewController;
+use SpiderBoxes\API\Controllers\SectionController;
+use SpiderBoxes\API\Controllers\SectionTypeController;
 
-/**
- * REST Routes Manager Class
- */
 class RestRoutes {
 
 	/**
-	 * API namespace
-	 *
-	 * @var string
+	 * @var array<string, object>
 	 */
-	private $namespace = 'spider-boxes/v1';
+	private array $controllers = array();
 
-	/**
-	 * Controllers
-	 *
-	 * @var array
-	 */
-	private $controllers = array();
-
-	/**
-	 * Constructor
-	 */
-	public function __construct() {
-		$this->init_controllers();
-		$this->register_routes();
-	}
-
-	/**
-	 * Initialize controllers
-	 */
-	private function init_controllers() {
+	public function __construct(
+		FieldTypeController $field_type,
+		FieldController $field,
+		ComponentTypeController $component_type,
+		ComponentController $component,
+		SectionTypeController $section_type,
+		SectionController $section,
+		ReviewController $review
+	) {
 		$this->controllers = apply_filters(
 			'spider_boxes_rest_controllers',
 			array(
-				'field_type'     => new FieldTypeController(),
-				'field'          => new FieldController(),
-				'component_type' => new ComponentTypeController(),
-				'component'      => new ComponentController(),
-				'section_type'   => new SectionTypeController(),
-				'section'        => new SectionController(),
-				'review'         => new ReviewController(),
+				'field_type'     => $field_type,
+				'field'          => $field,
+				'component_type' => $component_type,
+				'component'      => $component,
+				'section_type'   => $section_type,
+				'section'        => $section,
+				'review'         => $review,
 			)
 		);
+
+		$this->register_routes();
 	}
 
-	/**
-	 * Register REST API routes
-	 */
-	public function register_routes() {
-		do_action( 'spider_boxes_before_register_rest_routes', $this->namespace );
+	public function register_routes(): void {
+		do_action( 'spider_boxes_before_register_rest_routes', 'spider-boxes/v1' );
 
-		// Register routes for each controller
 		foreach ( $this->controllers as $name => $controller ) {
 			if ( method_exists( $controller, 'register_routes' ) ) {
 				$controller->register_routes();
@@ -74,25 +59,17 @@ class RestRoutes {
 			}
 		}
 
-		do_action( 'spider_boxes_after_register_rest_routes', $this->namespace );
+		do_action( 'spider_boxes_after_register_rest_routes', 'spider-boxes/v1' );
 	}
 
-	/**
-	 * Get controller by name
-	 *
-	 * @param string $name Controller name
-	 * @return object|null
-	 */
-	public function get_controller( $name ) {
+	public function get_controller( string $name ): ?object {
 		return $this->controllers[ $name ] ?? null;
 	}
 
 	/**
-	 * Get all controllers
-	 *
-	 * @return array
+	 * @return array<string, object>
 	 */
-	public function get_controllers() {
+	public function get_controllers(): array {
 		return $this->controllers;
 	}
 }

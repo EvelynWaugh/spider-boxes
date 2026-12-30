@@ -1,403 +1,221 @@
 <?php
 /**
- * Component Registry
+ * Component registry.
  *
  * @package SpiderBoxes\Core
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Core;
 
 use Illuminate\Support\Collection;
+use SpiderBoxes\Database\DatabaseManager;
 
-/**
- * Component Registry Class
- */
 class ComponentRegistry {
 
-	/**
-	 * Registered component types
-	 *
-	 * @var Collection
-	 */
-	private $component_types;
+	private Collection $component_types;
 
-	/**
-	 * Registered components
-	 *
-	 * @var Collection
-	 */
-	private $components;
+	private Collection $components;
 
-	/**
-	 * Constructor
-	 */
 	public function __construct() {
 		$this->component_types = new Collection();
 		$this->components      = new Collection();
-
 		$this->register_default_component_types();
 		add_action( 'init', array( $this, 'init_hooks' ) );
 	}
 
-	/**
-	 * Initialize hooks
-	 */
-	public function init_hooks() {
-		// Allow developers to register custom component types
+	public function init_hooks(): void {
 		do_action( 'spider_boxes_register_component_types', $this );
-
-		// Allow developers to register components
 		do_action( 'spider_boxes_register_components', $this );
 	}
-	/**
-	 * Register default component types
-	 */
-	private function register_default_component_types() {
-		$default_types = array(
+
+	private function register_default_component_types(): void {
+		$defaults = array(
 			'accordion' => array(
 				'class_name' => 'SpiderBoxes\\Components\\AccordionComponent',
-				'supports'   => array( 'title', 'description', 'panes' ),
+				'supports'   => array( 'title', 'description' ),
 				'children'   => array( 'pane' ),
 				'category'   => 'layout',
 			),
 			'pane'      => array(
 				'class_name' => 'SpiderBoxes\\Components\\PaneComponent',
-				'supports'   => array( 'title', 'description', 'fields', 'collapsed' ),
+				'supports'   => array( 'title', 'description', 'collapsed' ),
 				'parent'     => 'accordion',
 				'category'   => 'layout',
 			),
 			'tabs'      => array(
 				'class_name' => 'SpiderBoxes\\Components\\TabsComponent',
-				'supports'   => array( 'title', 'tabs' ),
+				'supports'   => array( 'title' ),
 				'children'   => array( 'tab' ),
 				'category'   => 'layout',
 			),
 			'tab'       => array(
 				'class_name' => 'SpiderBoxes\\Components\\TabComponent',
-				'supports'   => array( 'title', 'icon', 'fields', 'active' ),
+				'supports'   => array( 'title', 'icon', 'active' ),
 				'parent'     => 'tabs',
 				'category'   => 'layout',
 			),
 			'row'       => array(
 				'class_name' => 'SpiderBoxes\\Components\\RowComponent',
-				'supports'   => array( 'title', 'columns', 'gap', 'align' ),
+				'supports'   => array( 'title', 'gap', 'align' ),
 				'children'   => array( 'column' ),
 				'category'   => 'layout',
 			),
 			'column'    => array(
 				'class_name' => 'SpiderBoxes\\Components\\ColumnComponent',
-				'supports'   => array( 'width', 'fields', 'align' ),
+				'supports'   => array( 'width', 'align' ),
 				'parent'     => 'row',
 				'category'   => 'layout',
 			),
 		);
 
-		foreach ( $default_types as $type => $config ) {
+		foreach ( $defaults as $type => $config ) {
 			$this->register_component_type( $type, $config );
 		}
 	}
 
 	/**
-	 * Register a component type
-	 *
-	 * @param string $type Component type name
-	 * @param array  $config Component type configuration
-	 * @return bool
+	 * @param array<string, mixed> $config Type configuration.
 	 */
-	public function register_component_type( $type, $config ) {
+	public function register_component_type( string $type, array $config ): bool {
 		if ( $this->component_types->has( $type ) ) {
 			return false;
 		}
 
-		$config = wp_parse_args(
-			$config,
-			array(
-				'class'    => '',
-				'supports' => array(),
-				'category' => 'layout',
+		$this->component_types->put(
+			$type,
+			wp_parse_args(
+				$config,
+				array(
+					'class_name' => '',
+					'supports'   => array(),
+					'children'   => array(),
+					'parent'     => '',
+					'category'   => 'layout',
+				)
 			)
 		);
 
-		$this->component_types->put( $type, $config );
-
-		/**
-		 * Fires after a component type is registered
-		 *
-		 * @param string $type Component type name
-		 * @param array $config Component type configuration
-		 */
 		do_action( 'spider_boxes_component_type_registered', $type, $config );
-
 		return true;
 	}
 
 	/**
-	 * Register a component
-	 *
-	 * @param string $id Component ID
-	 * @param array  $args Component arguments
-	 * @return bool
+	 * @param array<string, mixed> $args Component arguments.
 	 */
-	public function register_component( $id, $args ) {
+	public function register_component( string $id, array $args ): bool {
 		if ( $this->components->has( $id ) ) {
 			return false;
 		}
 
-		$defaults = array(
-			'type'        => 'accordion',
-			'parent'      => '',
-			'title'       => '',
-			'description' => '',
-			'fields'      => array(),
-			'class'       => '',
-			'context'     => 'default',
-
-			'order'       => 10,
+		$args = wp_parse_args(
+			$args,
+			array(
+				'type'    => 'row',
+				'title'   => '',
+				'context' => 'default',
+			)
 		);
 
-		$args = wp_parse_args( $args, $defaults );
-
-		// Validate component type
-		if ( ! $this->component_types->has( $args['type'] ) ) {
+		if ( ! $this->component_type_exists( (string) $args['type'] ) ) {
 			return false;
 		}
 
 		$this->components->put( $id, $args );
-
-		/**
-		 * Fires after a component is registered
-		 *
-		 * @param string $id Component ID
-		 * @param array $args Component arguments
-		 */
 		do_action( 'spider_boxes_component_registered', $id, $args );
-
 		return true;
 	}
 
-	public function get_all_component_types() {
-		$component_types = \SpiderBoxes\Database\DatabaseManager::get_component_types();
-	}
-
-	/**
-	 * Create a component with default children
-	 *
-	 * @param string $type Component type.
-	 * @param string $id Component ID.
-	 * @param array  $args Component arguments.
-	 * @return bool
-	 */
-	public function create_component_with_defaults( $type, $id, $args = array() ) {
-		$component_type = $this->get_component_type( $type );
-
-		if ( ! $component_type ) {
-			return false;
-		}
-
-		// Set the component type
-		$args['type'] = $type;
-
-		// Create the main component
-		$result = $this->register_component( $id, $args );
-
-		if ( ! $result ) {
-			return false;
-		}
-
-		// Add default children if the component type supports them
-		if ( isset( $component_type['children'] ) && ! empty( $component_type['children'] ) ) {
-			$this->add_default_children( $type, $id, $component_type['children'] );
-		}
-
-		return true;
-	}
-
-	/**
-	 * Add default children to a component
-	 *
-	 * @param string $parent_type Parent component type.
-	 * @param string $parent_id Parent component ID.
-	 * @param array  $child_types Child component types.
-	 */
-	private function add_default_children( $parent_type, $parent_id, $child_types ) {
-		foreach ( $child_types as $child_type ) {
-			$child_id = $parent_id . '_' . $child_type . '_1';
-
-			$child_args = array(
-				'type'   => $child_type,
-				'parent' => $parent_id,
-				'title'  => $this->get_default_child_title( $child_type ),
-			);
-
-			// Add type-specific defaults
-			switch ( $child_type ) {
-				case 'pane':
-					$child_args['collapsed'] = false;
-					break;
-				case 'tab':
-					$child_args['active'] = true; // First tab is active
-					break;
-				case 'column':
-					$child_args['width'] = 'auto';
-					break;
-			}
-
-			$this->register_component( $child_id, $child_args );
-		}
-	}
-
-	/**
-	 * Get default title for child component
-	 *
-	 * @param string $child_type Child component type.
-	 * @return string
-	 */
-	private function get_default_child_title( $child_type ) {
-		$titles = array(
-			'pane'   => __( 'Pane 1', 'spider-boxes' ),
-			'tab'    => __( 'Tab 1', 'spider-boxes' ),
-			'column' => __( 'Column 1', 'spider-boxes' ),
-		);
-
-		return isset( $titles[ $child_type ] ) ? $titles[ $child_type ] : __( 'Item 1', 'spider-boxes' );
-	}
-
-	/**
-	 * Get registered component types
-	 *
-	 * @return Collection
-	 */
-	public function get_component_types() {
+	public function get_component_types(): Collection {
 		return apply_filters( 'spider_boxes_get_component_types', $this->component_types );
 	}
 
 	/**
-	 * Get a specific component type
-	 *
-	 * @param string $type Component type name
-	 * @return array|null
+	 * @return array<int, array<string, mixed>>
 	 */
-	public function get_component_type( $type ) {
-		return $this->component_types->get( $type );
-	}
+	public function get_all_component_types(): array {
+		$combined = array();
 
-	/**
-	 * Get registered components
-	 *
-	 * @param string $parent Optional. Parent section ID to filter by
-	 * @return Collection
-	 */
-	public function get_components( $parent = '' ) {
-		$components = $this->components;
-
-		if ( ! empty( $parent ) ) {
-			$components = $components->filter(
-				function ( $component ) use ( $parent ) {
-					return $component['parent'] === $parent;
-				}
+		foreach ( $this->component_types as $type => $config ) {
+			$combined[ $type ] = array_merge(
+				$config,
+				array(
+					'id'        => $type,
+					'type'      => $type,
+					'name'      => ucwords( str_replace( array( '-', '_' ), ' ', (string) $type ) ),
+					'is_active' => true,
+				)
 			);
 		}
 
-		// Sort by order
-		$components = $components->sortBy( 'order' );
+		try {
+			$rows = DatabaseManager::get_repository( 'component_type' )->all( array( 'is_active' => 1 ) );
+			foreach ( $rows as $db_type ) {
+				$key              = (string) $db_type['type'];
+				$combined[ $key ] = array_merge( $combined[ $key ] ?? array(), $db_type, array( 'id' => $key, 'type' => $key ) );
+			}
+		} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+		}
+
+		return array_values( $combined );
+	}
+
+	/**
+	 * @return array<string, mixed>|null
+	 */
+	public function get_component_type( string $type ): ?array {
+		$config = $this->component_types->get( $type );
+		return is_array( $config ) ? $config : null;
+	}
+
+	/**
+	 * @return array<string, mixed>|null
+	 */
+	public function get( string $type ): ?array {
+		return $this->get_component_type( $type );
+	}
+
+	public function get_components( string $parent = '' ): Collection {
+		$components = $this->components;
+		if ( '' !== $parent ) {
+			$components = $components->filter( static fn( array $component ): bool => (string) ( $component['parent'] ?? '' ) === $parent );
+		}
 
 		return apply_filters( 'spider_boxes_get_components', $components, $parent );
 	}
 
 	/**
-	 * Get a specific component
-	 *
-	 * @param string $id Component ID
-	 * @return array|null
+	 * @return array<string, mixed>|null
 	 */
-	public function get_component( $id ) {
-		return $this->components->get( $id );
+	public function get_component( string $id ): ?array {
+		$component = $this->components->get( $id );
+		return is_array( $component ) ? $component : null;
 	}
 
-	/**
-	 * Remove a component
-	 *
-	 * @param string $id Component ID
-	 * @return bool
-	 */
-	public function remove_component( $id ) {
-		if ( ! $this->components->has( $id ) ) {
-			return false;
-		}
-
-		$this->components->forget( $id );
-
-		/**
-		 * Fires after a component is removed
-		 *
-		 * @param string $id Component ID
-		 */
-		do_action( 'spider_boxes_component_removed', $id );
-
-		return true;
-	}
-
-	/**
-	 * Check if component type exists
-	 *
-	 * @param string $type Component type name
-	 * @return bool
-	 */
-	public function component_type_exists( $type ) {
+	public function component_type_exists( string $type ): bool {
 		return $this->component_types->has( $type );
 	}
 
-	/**
-	 * Check if component exists
-	 *
-	 * @param string $id Component ID
-	 * @return bool
-	 */
-	public function component_exists( $id ) {
+	public function component_exists( string $id ): bool {
 		return $this->components->has( $id );
 	}
 
 	/**
-	 * Check if component type has children
-	 *
-	 * @param string $type Component type.
-	 * @return bool
+	 * @return array<int, string>
 	 */
-	public function component_type_has_children( $type ) {
-		$component_type = $this->get_component_type( $type );
-		return $component_type && isset( $component_type['children'] ) && ! empty( $component_type['children'] );
+	public function get_allowed_children( string $type ): array {
+		$config = $this->get_component_type( $type );
+		return is_array( $config ) ? (array) ( $config['children'] ?? array() ) : array();
 	}
 
-	/**
-	 * Check if component type is a child type
-	 *
-	 * @param string $type Component type.
-	 * @return bool
-	 */
-	public function component_type_is_child( $type ) {
-		$component_type = $this->get_component_type( $type );
-		return $component_type && isset( $component_type['parent'] );
+	public function get_parent_type( string $type ): ?string {
+		$config = $this->get_component_type( $type );
+		$parent = is_array( $config ) ? (string) ( $config['parent'] ?? '' ) : '';
+		return '' !== $parent ? $parent : null;
 	}
 
-	/**
-	 * Get parent type for a child component type
-	 *
-	 * @param string $type Component type.
-	 * @return string|null
-	 */
-	public function get_parent_type( $type ) {
-		$component_type = $this->get_component_type( $type );
-		return $component_type && isset( $component_type['parent'] ) ? $component_type['parent'] : null;
-	}
-
-	/**
-	 * Get allowed child types for a component type
-	 *
-	 * @param string $type Component type.
-	 * @return array
-	 */
-	public function get_allowed_children( $type ) {
-		$component_type = $this->get_component_type( $type );
-		return $component_type && isset( $component_type['children'] ) ? $component_type['children'] : array();
+	public function is_leaf( string $type ): bool {
+		return in_array( $type, array( 'column', 'pane', 'tab' ), true );
 	}
 }

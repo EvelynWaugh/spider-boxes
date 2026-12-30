@@ -1,0 +1,14 @@
+---
+description: Database access with stellarwp/db and repositories
+globs: includes/Database/**/*.php
+alwaysApply: false
+---
+
+# Database
+
+- Query through repositories and `StellarWP\DB\DB::table()`. Do not add new `$wpdb` SQL unless `dbDelta` requires it.
+- `DB::table( 'spider_boxes_fields' )` already applies the WordPress prefix.
+- `create()` must return the insert id via `DB::last_insert_id()`.
+- Filter keys `_order_by`, `_limit`, and `_offset` are query options, never columns.
+- Extra field config belongs in `settings`, not new columns.
+- After schema edits, bump `Schema::VERSION` and keep `database.md` in sync.

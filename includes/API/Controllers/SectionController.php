@@ -1,29 +1,24 @@
 <?php
 /**
- * Field Type REST Controller
+ * Section REST controller.
  *
  * @package SpiderBoxes\API\Controllers
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\API\Controllers;
 
-use WP_REST_Request;
-use WP_REST_Response;
-use WP_REST_Server;
-use WP_Error;
+use SpiderBoxes\Core\TreeService;
 use SpiderBoxes\Database\DatabaseManager;
+use WP_REST_Request;
+use WP_REST_Server;
 
-/**
- * Field Type Controller Class
- */
 class SectionController extends BaseController {
 
-	/**
-	 * Register routes
-	 */
-	public function register_routes() {
+	public function __construct( private TreeService $tree_service ) {}
 
-			// Sections endpoint
+	public function register_routes(): void {
 		register_rest_route(
 			$this->namespace,
 			'/sections',
@@ -41,7 +36,6 @@ class SectionController extends BaseController {
 			)
 		);
 
-		// Single section endpoint
 		register_rest_route(
 			$this->namespace,
 			'/sections/(?P<id>[\\w-]+)',
@@ -63,158 +57,122 @@ class SectionController extends BaseController {
 				),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/sections/(?P<id>[\\w-]+)/tree',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_tree' ),
+					'permission_callback' => array( $this, 'check_permissions' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( $this, 'save_tree' ),
+					'permission_callback' => array( $this, 'check_permissions' ),
+				),
+			)
+		);
 	}
 
-
-	/**
-	 * Get sections
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response
-	 */
-	public function get_sections( $request ) {
-		$context = $request->get_param( 'context' );
-		$screen  = $request->get_param( 'screen' );
-
-		$sections = DatabaseManager::get_all_sections( $context, $screen );
-
-		return rest_ensure_response( $sections );
-	}
-
-	/**
-	 * Get single section
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function get_section( $request ) {
-		$id = $request->get_param( 'id' );
-
-		$section = DatabaseManager::get_section_config( $id );
-
-		if ( ! $section ) {
-			return new WP_Error( 'section_not_found', __( 'Section not found.', 'spider-boxes' ), array( 'status' => 404 ) );
-		}
-
-		return rest_ensure_response( $section );
-	}
-
-	/**
-	 * Create section
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function create_section( $request ) {
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'missing_data', __( 'Request data is required.', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$required_fields = array( 'id', 'type', 'title' );
-		foreach ( $required_fields as $field ) {
-			if ( empty( $params[ $field ] ) ) {
-				return new WP_Error( 'missing_field', sprintf( __( 'Missing required field: %s', 'spider-boxes' ), $field ), array( 'status' => 400 ) );
+	public function get_sections() {
+		$sections = DatabaseManager::get_repository( 'section' )->all( array( '_order_by' => 'sort_order' ) )->map(
+			function ( array $section ): array {
+				$tree = $this->tree_service->build_tree( $section );
+				return array_merge( $section, array( 'components' => $tree['components'], 'fields' => $tree['fields'] ) );
 			}
-		}
+		)->values()->all();
 
-		$section_data = array(
-			'id'          => sanitize_key( $params['id'] ),
-			'type'        => sanitize_key( $params['type'] ),
-			'title'       => sanitize_text_field( $params['title'] ),
-			'description' => sanitize_textarea_field( $params['description'] ?? '' ),
-			'context'     => sanitize_key( $params['context'] ?? 'default' ),
-			'screen'      => sanitize_key( $params['screen'] ?? '' ),
-			'settings'    => $params['settings'] ?? array(),
-			'is_active'   => (bool) ( $params['is_active'] ?? true ),
-		);
-
-		$success = DatabaseManager::save_section_config( $section_data['id'], $section_data );
-
-		if ( ! $success ) {
-			return new WP_Error( 'creation_failed', __( 'Failed to create section.', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'data'    => $section_data,
-			)
-		);
+		return $this->success_response( $sections );
 	}
 
-	/**
-	 * Update section
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_section( $request ) {
-		$id     = $request->get_param( 'id' );
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'missing_data', __( 'Request data is required.', 'spider-boxes' ), array( 'status' => 400 ) );
+	public function get_section( WP_REST_Request $request ) {
+		$tree = $this->tree_service->get_tree( $request->get_param( 'id' ) );
+		if ( is_wp_error( $tree ) ) {
+			return $tree;
 		}
 
-		$existing_config = DatabaseManager::get_section_config( $id );
-		if ( ! $existing_config ) {
-			return new WP_Error( 'section_not_found', __( 'Section not found.', 'spider-boxes' ), array( 'status' => 404 ) );
-		}
-
-		$params['id']   = $id;
-		$updated_config = array_merge( $existing_config, $params );
-
-		$section_data = array(
-			'id'          => $id,
-			'type'        => sanitize_key( $updated_config['type'] ),
-			'title'       => sanitize_text_field( $updated_config['title'] ),
-			'description' => sanitize_textarea_field( $updated_config['description'] ?? '' ),
-			'context'     => sanitize_key( $updated_config['context'] ?? 'default' ),
-			'screen'      => sanitize_key( $updated_config['screen'] ?? '' ),
-			'settings'    => $updated_config['settings'] ?? array(),
-			'is_active'   => (bool) ( $updated_config['is_active'] ?? true ),
-		);
-
-		$success = DatabaseManager::save_section_config( $id, $section_data );
-
-		if ( ! $success ) {
-			return new WP_Error( 'update_failed', __( 'Failed to update section.', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'data'    => $section_data,
-			)
-		);
+		return $this->success_response( $tree );
 	}
 
-	/**
-	 * Delete section
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function delete_section( $request ) {
-		$id = $request->get_param( 'id' );
-
-		if ( empty( $id ) ) {
-			return new WP_Error( 'missing_id', __( 'Section ID is required.', 'spider-boxes' ), array( 'status' => 400 ) );
+	public function create_section( WP_REST_Request $request ) {
+		$params = $this->params( $request );
+		$error  = $this->validate_required_fields( $params, array( 'title' ) );
+		if ( $error ) {
+			return $error;
 		}
 
-		$success = DatabaseManager::delete_section_config( $id );
-
-		if ( ! $success ) {
-			return new WP_Error( 'deletion_failed', __( 'Failed to delete section.', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
+		$slug = DatabaseManager::unique_slug( 'section', (string) ( $params['slug'] ?? $params['title'] ) );
+		$id   = DatabaseManager::get_repository( 'section' )->create(
 			array(
-				'success' => true,
-				'message' => __( 'Section deleted successfully.', 'spider-boxes' ),
+				'slug'        => $slug,
+				'type'        => sanitize_key( (string) ( $params['type'] ?? 'section' ) ),
+				'title'       => sanitize_text_field( (string) $params['title'] ),
+				'description' => sanitize_textarea_field( (string) ( $params['description'] ?? '' ) ),
+				'context'     => sanitize_key( (string) ( $params['context'] ?? 'post' ) ),
+				'screen'      => sanitize_key( (string) ( $params['screen'] ?? 'post' ) ),
+				'priority'    => sanitize_key( (string) ( $params['priority'] ?? 'default' ) ),
+				'sort_order'  => (int) ( $params['sort_order'] ?? 0 ),
+				'settings'    => $params['settings'] ?? array(),
+				'is_active'   => 1,
 			)
 		);
+
+		return $this->success_response( $this->tree_service->get_tree( (int) $id ), __( 'Section created.', 'spider-boxes' ), 201 );
+	}
+
+	public function update_section( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'section' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Section not found.', 'spider-boxes' ), 404 );
+		}
+
+		$params = $this->params( $request );
+		$repo->update(
+			(int) $row['id'],
+			array(
+				'title'       => sanitize_text_field( (string) ( $params['title'] ?? $row['title'] ) ),
+				'description' => sanitize_textarea_field( (string) ( $params['description'] ?? $row['description'] ) ),
+				'type'        => sanitize_key( (string) ( $params['type'] ?? $row['type'] ) ),
+				'context'     => sanitize_key( (string) ( $params['context'] ?? $row['context'] ) ),
+				'screen'      => sanitize_key( (string) ( $params['screen'] ?? $row['screen'] ) ),
+				'priority'    => sanitize_key( (string) ( $params['priority'] ?? $row['priority'] ) ),
+				'settings'    => $params['settings'] ?? $row['settings'],
+				'is_active'   => isset( $params['is_active'] ) ? (int) (bool) $params['is_active'] : (int) $row['is_active'],
+			)
+		);
+
+		return $this->success_response( $this->tree_service->get_tree( (int) $row['id'] ) );
+	}
+
+	public function delete_section( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'section' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Section not found.', 'spider-boxes' ), 404 );
+		}
+
+		$component_repo = DatabaseManager::get_repository( 'component' );
+		$field_repo     = DatabaseManager::get_repository( 'field' );
+		assert( $component_repo instanceof \SpiderBoxes\Database\Repositories\ComponentRepository );
+		assert( $field_repo instanceof \SpiderBoxes\Database\Repositories\FieldRepository );
+		$ids = $component_repo->for_section( (int) $row['id'] )->pluck( 'id' )->all();
+		$field_repo->delete_for_section_tree( (int) $row['id'], $ids );
+		$component_repo->delete_for_section( (int) $row['id'] );
+		$repo->delete( (int) $row['id'] );
+
+		return $this->success_response( array( 'deleted' => true ) );
+	}
+
+	public function get_tree( WP_REST_Request $request ) {
+		$tree = $this->tree_service->get_tree( $request->get_param( 'id' ) );
+		return is_wp_error( $tree ) ? $tree : $this->success_response( $tree );
+	}
+
+	public function save_tree( WP_REST_Request $request ) {
+		$result = $this->tree_service->save_tree( $request->get_param( 'id' ), $this->params( $request ) );
+		return is_wp_error( $result ) ? $result : $this->success_response( $result, __( 'Section layout saved.', 'spider-boxes' ) );
 	}
 }

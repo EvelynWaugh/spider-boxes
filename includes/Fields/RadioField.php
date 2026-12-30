@@ -1,102 +1,49 @@
 <?php
 /**
- * Radio Field
+ * Radio field.
  *
  * @package SpiderBoxes\Fields
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Fields;
 
-/**
- * Radio Field Class
- */
 class RadioField extends BaseField {
 
-	/**
-	 * Get default configuration
-	 *
-	 * @return array
-	 */
-	protected function get_defaults() {
-		return array_merge(
-			parent::get_defaults(),
-			array(
-				'type'    => 'radio',
-				'options' => array(),
-			)
-		);
+	protected function get_defaults(): array {
+		return array_merge( parent::get_defaults(), array( 'type' => 'radio', 'options' => array() ) );
 	}
 
-	/**
-	 * Render field
-	 *
-	 * @param mixed $value Current value
-	 * @return string
-	 */
-	public function render( $value = null ) {
-		$value   = $value !== null ? $value : $this->config['value'];
-		$options = $this->config['options'];
-
-		if ( empty( $options ) ) {
-			return $this->wrap_field( '<p>' . __( 'No options available', 'spider-boxes' ) . '</p>' );
+	public function render( mixed $value = null ): string {
+		$value   = $value ?? $this->config['value'];
+		$options = $this->normalize_options( $this->config['options'] );
+		if ( array() === $options ) {
+			return $this->wrap_field( '<p>' . esc_html__( 'No options available', 'spider-boxes' ) . '</p>' );
 		}
 
 		$content = '<div class="spider-boxes-radio-group">';
-
-		foreach ( $options as $option_value => $option_config ) {
-			$option_label = is_array( $option_config ) ? $option_config['label'] : $option_config;
-			$option_id    = $this->id . '_' . $option_value;
-
-			$attrs = array(
-				'type'  => 'radio',
-				'id'    => $option_id,
-				'name'  => $this->id,
-				'value' => $option_value,
-				'class' => 'spider-boxes-radio-option',
-			);
-
-			if ( $value === $option_value ) {
-				$attrs['checked'] = true;
-			}
-
-			$content .= '<label class="spider-boxes-radio-label" for="' . esc_attr( $option_id ) . '">';
-			$content .= '<input' . $this->get_attributes( $attrs ) . ' />';
-			$content .= '<span class="spider-boxes-radio-text">' . esc_html( $option_label ) . '</span>';
-			$content .= '</label>';
+		foreach ( $options as $option_value => $option_label ) {
+			$option_id = $this->id . '_' . $option_value;
+			$content  .= '<label class="spider-boxes-radio-label" for="' . esc_attr( $option_id ) . '">';
+			$content  .= '<input' . $this->get_attributes(
+				array(
+					'type'    => 'radio',
+					'id'      => $option_id,
+					'value'   => $option_value,
+					'checked' => (string) $value === (string) $option_value,
+					'class'   => 'spider-boxes-radio-option',
+				)
+			) . ' />';
+			$content  .= '<span class="spider-boxes-radio-text">' . esc_html( $option_label ) . '</span></label>';
 		}
-
 		$content .= '</div>';
 
 		return $this->wrap_field( $content );
 	}
 
-	/**
-	 * Sanitize field value
-	 *
-	 * @param mixed $value Raw value
-	 * @return string
-	 */
-	public function sanitize( $value ) {
-		$options = array_keys( $this->config['options'] );
-		return in_array( $value, $options ) ? $value : '';
-	}
-
-	/**
-	 * Validate field value
-	 *
-	 * @param mixed $value Value to validate
-	 * @return bool|\WP_Error
-	 */
-	public function validate( $value ) {
-		if ( empty( $value ) ) {
-			return true; // Allow empty values
-		}
-
-		$options = array_keys( $this->config['options'] );
-		if ( ! in_array( $value, $options ) ) {
-			return new \WP_Error( 'invalid_option', __( 'Invalid option selected', 'spider-boxes' ) );
-		}
-
-		return true;
+	public function sanitize( mixed $value ): string {
+		$options = array_keys( $this->normalize_options( $this->config['options'] ) );
+		return in_array( (string) $value, $options, true ) ? (string) $value : '';
 	}
 }

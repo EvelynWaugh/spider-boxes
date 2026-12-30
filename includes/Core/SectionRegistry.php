@@ -1,251 +1,183 @@
 <?php
 /**
- * Section Registry
+ * Section registry.
  *
  * @package SpiderBoxes\Core
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Core;
 
 use Illuminate\Support\Collection;
+use SpiderBoxes\Database\DatabaseManager;
 
-/**
- * Section Registry Class
- */
 class SectionRegistry {
 
-	/**
-	 * Registered section types
-	 *
-	 * @var Collection
-	 */
-	private $section_types;
+	private Collection $section_types;
 
-	/**
-	 * Registered sections
-	 *
-	 * @var Collection
-	 */
-	private $sections;
+	private Collection $sections;
 
-	/**
-	 * Constructor
-	 */
 	public function __construct() {
 		$this->section_types = new Collection();
 		$this->sections      = new Collection();
-
 		$this->register_default_section_types();
 		add_action( 'init', array( $this, 'init_hooks' ) );
 	}
 
-	/**
-	 * Initialize hooks
-	 */
-	public function init_hooks() {
-		// Allow developers to register custom section types
+	public function init_hooks(): void {
 		do_action( 'spider_boxes_register_section_types', $this );
-
-		// Allow developers to register sections
 		do_action( 'spider_boxes_register_sections', $this );
 	}
 
-	/**
-	 * Register default section types
-	 */
-	private function register_default_section_types() {
-		$default_types = array(
+	private function register_default_section_types(): void {
+		$defaults = array(
 			'section' => array(
 				'class_name' => 'SpiderBoxes\\Sections\\SectionType',
-				'supports'   => array( 'title', 'description', 'components', 'collapsible' ),
+				'supports'   => array( 'title', 'description', 'collapsible' ),
 			),
 			'form'    => array(
 				'class_name' => 'SpiderBoxes\\Sections\\FormType',
-				'supports'   => array( 'title', 'description', 'components', 'action', 'method' ),
+				'supports'   => array( 'title', 'description', 'action', 'method' ),
 			),
 		);
 
-		foreach ( $default_types as $type => $config ) {
+		foreach ( $defaults as $type => $config ) {
 			$this->register_section_type( $type, $config );
 		}
 	}
 
 	/**
-	 * Register a section type
-	 *
-	 * @param string $type Section type name
-	 * @param array  $config Section type configuration
-	 * @return bool
+	 * @param array<string, mixed> $config Type configuration.
 	 */
-	public function register_section_type( $type, $config ) {
+	public function register_section_type( string $type, array $config ): bool {
 		if ( $this->section_types->has( $type ) ) {
 			return false;
 		}
 
-		$config = wp_parse_args(
-			$config,
-			array(
-				'class'    => '',
-				'supports' => array(),
-				'category' => 'general',
+		$this->section_types->put(
+			$type,
+			wp_parse_args(
+				$config,
+				array(
+					'class_name' => '',
+					'supports'   => array(),
+					'category'   => 'general',
+				)
 			)
 		);
 
-		$this->section_types->put( $type, $config );
-
-		/**
-		 * Fires after a section type is registered
-		 *
-		 * @param string $type Section type name
-		 * @param array $config Section type configuration
-		 */
 		do_action( 'spider_boxes_section_type_registered', $type, $config );
-
 		return true;
 	}
 
 	/**
-	 * Register a section
-	 *
-	 * @param string $id Section ID
-	 * @param array  $args Section arguments
-	 * @return bool
+	 * @param array<string, mixed> $args Section arguments.
 	 */
-	public function register_section( $id, $args ) {
+	public function register_section( string $id, array $args ): bool {
 		if ( $this->sections->has( $id ) ) {
 			return false;
 		}
 
-		$defaults = array(
-			'type'          => 'section',
-			'title'         => '',
-			'description'   => '',
-			'components'    => array(),
-			'context'       => 'default',
-			'screen'        => '',
-
-			'priority'      => 'default',
-			'callback_args' => null,
+		$args = wp_parse_args(
+			$args,
+			array(
+				'type'     => 'section',
+				'title'    => '',
+				'context'  => 'post',
+				'screen'   => '',
+				'priority' => 'default',
+			)
 		);
 
-		$args = wp_parse_args( $args, $defaults );
-
-		// Validate section type
-		if ( ! $this->section_types->has( $args['type'] ) ) {
+		if ( ! $this->section_type_exists( (string) $args['type'] ) ) {
 			return false;
 		}
 
 		$this->sections->put( $id, $args );
-
-		/**
-		 * Fires after a section is registered
-		 *
-		 * @param string $id Section ID
-		 * @param array $args Section arguments
-		 */
 		do_action( 'spider_boxes_section_registered', $id, $args );
-
 		return true;
 	}
 
-	/**
-	 * Get registered section types
-	 *
-	 * @return Collection
-	 */
-	public function get_section_types() {
+	public function get_section_types(): Collection {
 		return apply_filters( 'spider_boxes_get_section_types', $this->section_types );
 	}
 
 	/**
-	 * Get a specific section type
-	 *
-	 * @param string $type Section type name
-	 * @return array|null
+	 * @return array<int, array<string, mixed>>
 	 */
-	public function get_section_type( $type ) {
-		return $this->section_types->get( $type );
-	}
+	public function get_all_section_types(): array {
+		$combined = array();
 
-	/**
-	 * Get registered sections
-	 *
-	 * @param string $context Optional. Context to filter by
-	 * @param string $screen Optional. Screen to filter by
-	 * @return Collection
-	 */
-	public function get_sections( $context = '', $screen = '' ) {
-		$sections = $this->sections;
-
-		if ( ! empty( $context ) ) {
-			$sections = $sections->filter(
-				function ( $section ) use ( $context ) {
-					return $section['context'] === $context;
-				}
+		foreach ( $this->section_types as $type => $config ) {
+			$combined[ $type ] = array_merge(
+				$config,
+				array(
+					'id'        => $type,
+					'type'      => $type,
+					'name'      => ucwords( (string) $type ),
+					'is_active' => true,
+				)
 			);
 		}
 
-		if ( ! empty( $screen ) ) {
-			$sections = $sections->filter(
-				function ( $section ) use ( $screen ) {
-					return empty( $section['screen'] ) || $section['screen'] === $screen;
-				}
-			);
+		try {
+			$rows = DatabaseManager::get_repository( 'section_type' )->all( array( 'is_active' => 1 ) );
+			foreach ( $rows as $db_type ) {
+				$key              = (string) $db_type['type'];
+				$combined[ $key ] = array_merge( $combined[ $key ] ?? array(), $db_type, array( 'id' => $key, 'type' => $key ) );
+			}
+		} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+		}
+
+		return array_values( $combined );
+	}
+
+	/**
+	 * @return array<string, mixed>|null
+	 */
+	public function get_section_type( string $type ): ?array {
+		$config = $this->section_types->get( $type );
+		return is_array( $config ) ? $config : null;
+	}
+
+	public function get_sections( string $context = '', string $screen = '' ): Collection {
+		$sections = $this->sections;
+
+		if ( '' !== $context ) {
+			$sections = $sections->filter( static fn( array $section ): bool => ( $section['context'] ?? '' ) === $context );
+		}
+
+		if ( '' !== $screen ) {
+			$sections = $sections->filter( static fn( array $section ): bool => empty( $section['screen'] ) || $section['screen'] === $screen );
 		}
 
 		return apply_filters( 'spider_boxes_get_sections', $sections, $context, $screen );
 	}
 
 	/**
-	 * Get a specific section
-	 *
-	 * @param string $id Section ID
-	 * @return array|null
+	 * @return array<string, mixed>|null
 	 */
-	public function get_section( $id ) {
-		return $this->sections->get( $id );
+	public function get_section( string $id ): ?array {
+		$section = $this->sections->get( $id );
+		return is_array( $section ) ? $section : null;
 	}
 
-	/**
-	 * Remove a section
-	 *
-	 * @param string $id Section ID
-	 * @return bool
-	 */
-	public function remove_section( $id ) {
+	public function remove_section( string $id ): bool {
 		if ( ! $this->sections->has( $id ) ) {
 			return false;
 		}
 
 		$this->sections->forget( $id );
-
-		/**
-		 * Fires after a section is removed
-		 *
-		 * @param string $id Section ID
-		 */
 		do_action( 'spider_boxes_section_removed', $id );
-
 		return true;
 	}
 
-	/**
-	 * Check if section type exists
-	 *
-	 * @param string $type Section type name
-	 * @return bool
-	 */
-	public function section_type_exists( $type ) {
+	public function section_type_exists( string $type ): bool {
 		return $this->section_types->has( $type );
 	}
 
-	/**
-	 * Check if section exists
-	 *
-	 * @param string $id Section ID
-	 * @return bool
-	 */
-	public function section_exists( $id ) {
+	public function section_exists( string $id ): bool {
 		return $this->sections->has( $id );
 	}
 }

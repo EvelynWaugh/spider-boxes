@@ -1,258 +1,170 @@
 <?php
 /**
- * Field Type REST Controller
+ * Section type REST controller.
  *
  * @package SpiderBoxes\API\Controllers
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\API\Controllers;
 
-use WP_REST_Request;
-use WP_REST_Response;
-use WP_REST_Server;
-use WP_Error;
+use SpiderBoxes\Core\FieldConfigGenerator;
+use SpiderBoxes\Core\SectionRegistry;
 use SpiderBoxes\Database\DatabaseManager;
+use WP_REST_Request;
+use WP_REST_Server;
 
-/**
- * Field Type Controller Class
- */
 class SectionTypeController extends BaseController {
 
-	/**
-	 * Register routes
-	 */
-	public function register_routes() {
+	public function __construct(
+		private SectionRegistry $section_registry,
+		private FieldConfigGenerator $generator
+	) {}
 
-		// Section types endpoint
+	public function register_routes(): void {
 		register_rest_route(
 			$this->namespace,
 			'/section-types',
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
-					'callback'            => array( $this, 'get_section_types' ),
+					'callback'            => array( $this, 'get_types' ),
 					'permission_callback' => array( $this, 'check_permissions' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => array( $this, 'create_section_type' ),
+					'callback'            => array( $this, 'create_type' ),
 					'permission_callback' => array( $this, 'check_permissions' ),
 				),
 			)
 		);
 
-		// Single section type endpoint
 		register_rest_route(
 			$this->namespace,
-			'/section-types/(?P<id>[\\w-]+)',
+			'/section-types/(?P<type>[\\w-]+)',
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
-					'callback'            => array( $this, 'get_section_type' ),
+					'callback'            => array( $this, 'get_type' ),
 					'permission_callback' => array( $this, 'check_permissions' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
-					'callback'            => array( $this, 'update_section_type' ),
+					'callback'            => array( $this, 'update_type' ),
 					'permission_callback' => array( $this, 'check_permissions' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::DELETABLE,
-					'callback'            => array( $this, 'delete_section_type' ),
+					'callback'            => array( $this, 'delete_type' ),
 					'permission_callback' => array( $this, 'check_permissions' ),
 				),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/section-types/(?P<type>[\\w-]+)/config',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_config' ),
+				'permission_callback' => array( $this, 'check_permissions' ),
+			)
+		);
+	}
+
+	public function get_types() {
+		return $this->success_response( $this->section_registry->get_all_section_types() );
+	}
+
+	public function get_type( WP_REST_Request $request ) {
+		$type = $this->find_type( (string) $request->get_param( 'type' ) );
+		if ( ! $type ) {
+			return $this->error_response( 'not_found', __( 'Section type not found.', 'spider-boxes' ), 404 );
+		}
+		return $this->success_response( $type );
+	}
+
+	public function get_config( WP_REST_Request $request ) {
+		$type = $this->find_type( (string) $request->get_param( 'type' ) );
+		if ( ! $type ) {
+			return $this->error_response( 'not_found', __( 'Section type not found.', 'spider-boxes' ), 404 );
+		}
+
+		return $this->success_response(
+			array(
+				'section_type'  => $type,
+				'config_fields' => $this->generator->generate_section_config_fields( $type ),
+			)
+		);
+	}
+
+	public function create_type( WP_REST_Request $request ) {
+		$params = $this->params( $request );
+		$error  = $this->validate_required_fields( $params, array( 'type' ) );
+		if ( $error ) {
+			return $error;
+		}
+
+		$type = sanitize_key( (string) $params['type'] );
+		$id   = DatabaseManager::get_repository( 'section_type' )->create(
+			array(
+				'type'        => $type,
+				'name'        => sanitize_text_field( (string) ( $params['name'] ?? $type ) ),
+				'class_name'  => sanitize_text_field( (string) ( $params['class_name'] ?? '' ) ),
+				'icon'        => sanitize_text_field( (string) ( $params['icon'] ?? 'welcome-widgets-menus' ) ),
+				'description' => sanitize_textarea_field( (string) ( $params['description'] ?? '' ) ),
+				'category'    => sanitize_key( (string) ( $params['category'] ?? 'general' ) ),
+				'supports'    => $params['supports'] ?? array(),
+				'sort_order'  => (int) ( $params['sort_order'] ?? 0 ),
+				'is_active'   => 1,
+			)
+		);
+
+		return $this->success_response( DatabaseManager::get_repository( 'section_type' )->find( (int) $id ), '', 201 );
+	}
+
+	public function update_type( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'section_type' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'type' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Section type not found.', 'spider-boxes' ), 404 );
+		}
+
+		$params = $this->params( $request );
+		$repo->update(
+			(int) $row['id'],
+			array(
+				'name'        => sanitize_text_field( (string) ( $params['name'] ?? $row['name'] ) ),
+				'class_name'  => sanitize_text_field( (string) ( $params['class_name'] ?? $row['class_name'] ) ),
+				'description' => sanitize_textarea_field( (string) ( $params['description'] ?? $row['description'] ) ),
+				'supports'    => $params['supports'] ?? $row['supports'],
+				'is_active'   => isset( $params['is_active'] ) ? (int) (bool) $params['is_active'] : (int) $row['is_active'],
+			)
+		);
+
+		return $this->success_response( $repo->find( (int) $row['id'] ) );
+	}
+
+	public function delete_type( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'section_type' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'type' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Section type not found.', 'spider-boxes' ), 404 );
+		}
+		$repo->delete( (int) $row['id'] );
+		return $this->success_response( array( 'deleted' => true ) );
 	}
 
 	/**
-	 * Get section types.
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response
+	 * @return array<string, mixed>|null
 	 */
-	public function get_section_types( $request ) {
-		// Get section types from database instead of registry.
-		$section_types = DatabaseManager::get_section_types();
-
-		// Convert to nested format to match expected structure
-		$formatted_types = array();
-		foreach ( $section_types as $type ) {
-			$formatted_types[ $type['id'] ] = $type;
-		}
-
-		return rest_ensure_response( array( 'section_types' => $formatted_types ) );
-	}
-
-	/**
-	 * Get single section type
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function get_section_type( $request ) {
-		$id = $request->get_param( 'id' );
-
-		if ( empty( $id ) ) {
-			return new WP_Error( 'missing_id', __( 'Section type ID is required', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		// Get section types from database
-		$section_types = DatabaseManager::get_section_types();
-		$section_type  = null;
-
-		// Find the section type by ID or type
-		foreach ( $section_types as $type ) {
-			if ( $type['id'] === $id || $type['type'] === $id ) {
-				$section_type = $type;
-				break;
+	private function find_type( string $type ): ?array {
+		foreach ( $this->section_registry->get_all_section_types() as $item ) {
+			if ( (string) $item['type'] === $type ) {
+				return $item;
 			}
 		}
-
-		if ( ! $section_type ) {
-			return new WP_Error( 'section_type_not_found', __( 'Section type not found', 'spider-boxes' ), array( 'status' => 404 ) );
-		}
-
-		return rest_ensure_response( $section_type );
-	}
-
-	/**
-	 * Create section type
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function create_section_type( $request ) {
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'no_data', __( 'No data provided', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		// Validate required fields.
-		$required_fields = array( 'type', 'name' );
-		foreach ( $required_fields as $field ) {
-			if ( empty( $params[ $field ] ) ) {
-				return new WP_Error(
-					'missing_required_field',
-					// translators: %s is the field name.
-					sprintf( __( 'Missing required field: %s', 'spider-boxes' ), $field ),
-					array( 'status' => 400 )
-				);
-			}
-		}
-
-		// Sanitize input data.
-		$section_type_data = array(
-			'type'        => sanitize_key( $params['type'] ),
-			'name'        => sanitize_text_field( $params['name'] ),
-			'class_name'  => sanitize_text_field( $params['class_name'] ?? '' ),
-			'description' => sanitize_textarea_field( $params['description'] ?? '' ),
-			'icon'        => sanitize_text_field( $params['icon'] ?? 'section' ),
-			'supports'    => is_array( $params['supports'] ?? array() ) ? $params['supports'] : array(),
-			'is_active'   => isset( $params['is_active'] ) ? (bool) $params['is_active'] : true,
-		);
-
-		// Register section type in database.
-		$success = DatabaseManager::register_section_type( $section_type_data );
-
-		if ( ! $success ) {
-			return new WP_Error( 'section_type_create_failed', __( 'Failed to create section type', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success'      => true,
-				'section_type' => $section_type_data,
-			)
-		);
-	}
-
-	/**
-	 * Update section type
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_section_type( $request ) {
-		$id     = $request->get_param( 'id' );
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'no_data', __( 'No data provided', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		if ( empty( $id ) ) {
-			return new WP_Error( 'missing_id', __( 'Section type ID is required', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		// Check if section type exists
-		$existing_types        = DatabaseManager::get_section_types();
-		$existing_section_type = null;
-
-		foreach ( $existing_types as $type ) {
-			if ( $type['id'] === $id || $type['type'] === $id ) {
-				$existing_section_type = $type;
-				break;
-			}
-		}
-
-		if ( ! $existing_section_type ) {
-			return new WP_Error( 'section_type_not_found', __( 'Section type not found', 'spider-boxes' ), array( 'status' => 404 ) );
-		}
-
-		// Merge with existing data and validate required fields
-		$section_type_data = array_merge(
-			$existing_section_type,
-			array(
-				'name'        => sanitize_text_field( $params['name'] ?? $existing_section_type['name'] ),
-				'class_name'  => sanitize_text_field( $params['class_name'] ?? $existing_type['class_name'] ),
-				'description' => sanitize_textarea_field( $params['description'] ?? $existing_section_type['description'] ),
-				'icon'        => sanitize_text_field( $params['icon'] ?? $existing_section_type['icon'] ),
-				'supports'    => is_array( $params['supports'] ?? $existing_section_type['supports'] ) ? $params['supports'] ?? $existing_section_type['supports'] : $existing_section_type['supports'],
-				'is_active'   => isset( $params['is_active'] ) ? (bool) $params['is_active'] : $existing_section_type['is_active'],
-			)
-		);
-
-		// Update section type in database
-		$success = DatabaseManager::register_section_type( $section_type_data );
-
-		if ( ! $success ) {
-			return new WP_Error( 'section_type_update_failed', __( 'Failed to update section type', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success'      => true,
-				'section_type' => $section_type_data,
-			)
-		);
-	}
-
-	/**
-	 * Delete section type
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function delete_section_type( $request ) {
-		$id = $request->get_param( 'id' );
-
-		if ( empty( $id ) ) {
-			return new WP_Error( 'missing_id', __( 'Section type ID is required', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$success = DatabaseManager::delete_section_type( $id );
-
-		if ( ! $success ) {
-			return new WP_Error( 'section_type_delete_failed', __( 'Failed to delete section type', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'message' => __( 'Section type deleted successfully', 'spider-boxes' ),
-			)
-		);
+		return null;
 	}
 }

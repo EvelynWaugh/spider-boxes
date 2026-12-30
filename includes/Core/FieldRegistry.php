@@ -1,367 +1,213 @@
 <?php
 /**
- * Field Registry
+ * Field registry.
  *
  * @package SpiderBoxes\Core
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Core;
 
 use Illuminate\Support\Collection;
+use SpiderBoxes\Database\DatabaseManager;
 
-/**
- * Field Registry Class
- */
 class FieldRegistry {
 
-	/**
-	 * Registered field types
-	 *
-	 * @var Collection
-	 */
-	private $field_types;
+	private Collection $field_types;
 
-	/**
-	 * Registered fields
-	 *
-	 * @var Collection
-	 */
-	private $fields;
+	private Collection $fields;
 
-	/**
-	 * Constructor
-	 */
 	public function __construct() {
 		$this->field_types = new Collection();
 		$this->fields      = new Collection();
-
 		$this->register_default_field_types();
 		add_action( 'init', array( $this, 'init_hooks' ) );
 	}
 
-	/**
-	 * Initialize hooks
-	 */
-	public function init_hooks() {
-		// Allow developers to register custom field types
+	public function init_hooks(): void {
 		do_action( 'spider_boxes_register_field_types', $this );
-
-		// Allow developers to register fields
 		do_action( 'spider_boxes_register_fields', $this );
 	}
 
-	/**
-	 * Register default field types
-	 */
-	private function register_default_field_types() {
-		$default_types = array(
-			'button'       => array(
-				'class_name' => 'SpiderBoxes\\Fields\\ButtonField',
-				'supports'   => array( 'label', 'description', 'class', 'onclick' ),
-			),
-			'checkbox'     => array(
-				'class_name' => 'SpiderBoxes\\Fields\\CheckboxField',
-				'supports'   => array( 'label', 'description', 'options', 'multiple', 'value' ),
-			),
-			'media'        => array(
-				'class_name' => 'SpiderBoxes\\Fields\\MediaField',
-				'supports'   => array( 'label', 'description', 'multiple', 'mime_types', 'value' ),
-			),
-			'radio'        => array(
-				'class_name' => 'SpiderBoxes\\Fields\\RadioField',
-				'supports'   => array( 'label', 'description', 'options', 'value' ),
-			),
-			'repeater'     => array(
-				'class_name' => 'SpiderBoxes\\Fields\\RepeaterField',
-				'supports'   => array( 'label', 'description', 'fields', 'min', 'max', 'value' ),
-			),
-			'select'       => array(
-				'class_name' => 'SpiderBoxes\\Fields\\SelectField',
-				'supports'   => array( 'label', 'description', 'options', 'multiple', 'value' ),
-			),
-			'react-select' => array(
-				'class_name' => 'SpiderBoxes\\Fields\\ReactSelectField',
-				'supports'   => array( 'label', 'description', 'options', 'multiple', 'async', 'ajax_action', 'value' ),
-			),
-			'range'        => array(
-				'class_name' => 'SpiderBoxes\\Fields\\RangeField',
-				'supports'   => array( 'label', 'description', 'min', 'max', 'step', 'value' ),
-			),
-			'switcher'     => array(
-				'class_name' => 'SpiderBoxes\\Fields\\SwitcherField',
-				'supports'   => array( 'label', 'description', 'value' ),
-			),
-			'text'         => array(
-				'class_name' => 'SpiderBoxes\\Fields\\TextField',
-				'supports'   => array( 'label', 'description', 'placeholder', 'value' ),
-			),
-			'datetime'     => array(
-				'class_name' => 'SpiderBoxes\\Fields\\DateTimeField',
-				'supports'   => array( 'label', 'description', 'format', 'value' ),
-			),
-			'textarea'     => array(
-				'class_name' => 'SpiderBoxes\\Fields\\TextareaField',
-				'supports'   => array( 'label', 'description', 'placeholder', 'rows', 'value' ),
-			),
-			'wysiwyg'      => array(
-				'class_name' => 'SpiderBoxes\\Fields\\WysiwygField',
-				'supports'   => array( 'label', 'description', 'settings', 'value' ),
-			),
+	private function register_default_field_types(): void {
+		$defaults = array(
+			'text'         => array( 'class_name' => 'SpiderBoxes\\Fields\\TextField', 'supports' => array( 'placeholder', 'value' ), 'category' => 'basic' ),
+			'textarea'     => array( 'class_name' => 'SpiderBoxes\\Fields\\TextareaField', 'supports' => array( 'placeholder', 'rows', 'value' ), 'category' => 'basic' ),
+			'number'       => array( 'class_name' => 'SpiderBoxes\\Fields\\NumberField', 'supports' => array( 'min', 'max', 'step', 'value' ), 'category' => 'basic' ),
+			'wysiwyg'      => array( 'class_name' => 'SpiderBoxes\\Fields\\WysiwygField', 'supports' => array( 'value' ), 'category' => 'content' ),
+			'select'       => array( 'class_name' => 'SpiderBoxes\\Fields\\SelectField', 'supports' => array( 'options', 'multiple', 'placeholder', 'value' ), 'category' => 'choice' ),
+			'react-select' => array( 'class_name' => 'SpiderBoxes\\Fields\\ReactSelectField', 'supports' => array( 'options', 'multiple', 'async', 'ajax_action', 'value' ), 'category' => 'choice' ),
+			'checkbox'     => array( 'class_name' => 'SpiderBoxes\\Fields\\CheckboxField', 'supports' => array( 'options', 'multiple', 'value' ), 'category' => 'choice' ),
+			'radio'        => array( 'class_name' => 'SpiderBoxes\\Fields\\RadioField', 'supports' => array( 'options', 'value' ), 'category' => 'choice' ),
+			'switcher'     => array( 'class_name' => 'SpiderBoxes\\Fields\\SwitcherField', 'supports' => array( 'value' ), 'category' => 'choice' ),
+			'range'        => array( 'class_name' => 'SpiderBoxes\\Fields\\RangeField', 'supports' => array( 'min', 'max', 'step', 'value' ), 'category' => 'basic' ),
+			'media'        => array( 'class_name' => 'SpiderBoxes\\Fields\\MediaField', 'supports' => array( 'multiple', 'mime_types', 'value' ), 'category' => 'content' ),
+			'datetime'     => array( 'class_name' => 'SpiderBoxes\\Fields\\DateTimeField', 'supports' => array( 'format', 'min', 'max', 'value' ), 'category' => 'basic' ),
+			'button'       => array( 'class_name' => 'SpiderBoxes\\Fields\\ButtonField', 'supports' => array( 'onclick' ), 'category' => 'basic' ),
+			'repeater'     => array( 'class_name' => 'SpiderBoxes\\Fields\\RepeaterField', 'supports' => array( 'fields', 'min', 'max', 'value' ), 'category' => 'layout' ),
 		);
 
-		foreach ( $default_types as $type => $config ) {
+		foreach ( $defaults as $type => $config ) {
 			$this->register_field_type( $type, $config );
 		}
 	}
 
 	/**
-	 * Register a field type
-	 *
-	 * @param string $type Field type name
-	 * @param array  $config Field type configuration
-	 * @return bool
+	 * @param array<string, mixed> $config Type configuration.
 	 */
-	public function register_field_type( $type, $config ) {
+	public function register_field_type( string $type, array $config ): bool {
 		if ( $this->field_types->has( $type ) ) {
 			return false;
 		}
 
-		$config = wp_parse_args(
-			$config,
-			array(
-				'class'    => '',
-				'supports' => array(),
-
+		$this->field_types->put(
+			$type,
+			wp_parse_args(
+				$config,
+				array(
+					'class_name'  => '',
+					'supports'    => array(),
+					'category'    => 'basic',
+					'description' => '',
+				)
 			)
 		);
 
-		$this->field_types->put( $type, $config );
-
-		/**
-		 * Fires after a field type is registered
-		 *
-		 * @param string $type Field type name
-		 * @param array $config Field type configuration
-		 */
 		do_action( 'spider_boxes_field_type_registered', $type, $config );
-
 		return true;
 	}
 
 	/**
-	 * Register a field
-	 *
-	 * @param string $id Field ID
-	 * @param array  $args Field arguments
-	 * @return bool
+	 * @param array<string, mixed> $args Field arguments.
 	 */
-	public function register_field( $id, $args ) {
+	public function register_field( string $id, array $args ): bool {
 		if ( $this->fields->has( $id ) ) {
 			return false;
 		}
 
-		$defaults = array(
-			'type'        => 'text',
-			'parent'      => '',
-			'title'       => '',
-			'description' => '',
-			'show_tip'    => true,
-			'value'       => '',
-			'class'       => '',
-			'label'       => '',
-			'context'     => 'default',
-
+		$args = wp_parse_args(
+			$args,
+			array(
+				'type'        => 'text',
+				'title'       => '',
+				'description' => '',
+				'value'       => '',
+				'context'     => 'default',
+			)
 		);
 
-		$args = wp_parse_args( $args, $defaults );
-
-		// Validate field type
-		if ( ! $this->field_types->has( $args['type'] ) ) {
+		if ( ! $this->field_type_exists( (string) $args['type'] ) ) {
 			return false;
 		}
 
 		$this->fields->put( $id, $args );
-
-		/**
-		 * Fires after a field is registered
-		 *
-		 * @param string $id Field ID
-		 * @param array $args Field arguments
-		 */
 		do_action( 'spider_boxes_field_registered', $id, $args );
-
 		return true;
 	}
 
-	/**
-	 * Get registered field types
-	 *
-	 * @return Collection
-	 */
-	public function get_field_types() {
+	public function get_field_types(): Collection {
 		return apply_filters( 'spider_boxes_get_field_types', $this->field_types );
 	}
 
 	/**
-	 * Get all field types (combined from registry and database)
+	 * Combined registry + database field types.
 	 *
-	 * @return array Array of field types with database overrides
+	 * @return array<int, array<string, mixed>>
 	 */
-	public function get_all_field_types() {
-		$registry_field_types = $this->field_types;
-		$db_field_types       = \SpiderBoxes\Database\DatabaseManager::get_db_field_types();
+	public function get_all_field_types(): array {
+		$combined = array();
 
-		// Combine both sources - registry types with database overrides
-		$combined_field_types = array();
-
-		// First add all registry types (these represent available field classes)
-		foreach ( $registry_field_types as $type => $config ) {
-			$combined_field_types[] = array(
+		foreach ( $this->field_types as $type => $config ) {
+			$combined[ $type ] = array(
 				'id'          => $type,
-				'name'        => ucfirst( str_replace( '_', ' ', $type ) ),
 				'type'        => $type,
+				'name'        => ucwords( str_replace( array( '-', '_' ), ' ', (string) $type ) ),
 				'class_name'  => $config['class_name'] ?? '',
-
 				'description' => $config['description'] ?? '',
 				'supports'    => $config['supports'] ?? array(),
-				'meta_field'  => $config['meta_field'] ?? false,
+				'category'    => $config['category'] ?? 'basic',
 				'is_active'   => true,
-
+				'sort_order'  => 0,
 			);
 		}
 
-		// Then merge/override with database types (these can override or add custom types)
-		$db_types_by_id = array();
-		foreach ( $db_field_types as $db_type ) {
-			$db_types_by_id[ $db_type['type'] ] = array_merge(
-				$db_type,
-				array(
-					'id'         => $db_type['type'],
-					'type'       => $db_type['type'],
-					'name'       => ucfirst( str_replace( '_', ' ', $db_type['type'] ) ),
-					'meta_field' => false,
-				)
-			);
-		}
-
-		// Update registry types with database data if exists
-		foreach ( $combined_field_types as &$type ) {
-			if ( isset( $db_types_by_id[ $type['id'] ] ) ) {
-				$db_type = $db_types_by_id[ $type['id'] ];
-				$type    = array_merge( $type, $db_type );
-				unset( $db_types_by_id[ $type['id'] ] );
+		try {
+			foreach ( DatabaseManager::get_db_field_types() as $db_type ) {
+				$key              = (string) $db_type['type'];
+				$combined[ $key ] = array_merge( $combined[ $key ] ?? array(), $db_type, array( 'id' => $key, 'type' => $key ) );
 			}
+		} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+			// Database may not be ready during early boot.
 		}
 
-		// Add any remaining database-only types
-		foreach ( $db_types_by_id as $db_type ) {
-			$combined_field_types[] = $db_type;
-		}
-
-		// Filter only active types and sort
-		$active_field_types = array_filter(
-			$combined_field_types,
-			function ( $type ) {
-				return $type['is_active'] ?? true;
-			}
+		$active = array_values(
+			array_filter(
+				$combined,
+				static fn( array $type ): bool => (bool) ( $type['is_active'] ?? true )
+			)
 		);
 
-		// Sort by sort_order then by name
 		usort(
-			$active_field_types,
-			function ( $a, $b ) {
-				$sort_a = $a['sort_order'] ?? 0;
-				$sort_b = $b['sort_order'] ?? 0;
-				if ( $sort_a === $sort_b ) {
-					return strcmp( $a['name'] ?? '', $b['name'] ?? '' );
-				}
-				return $sort_a <=> $sort_b;
+			$active,
+			static function ( array $a, array $b ): int {
+				$sort = ( $a['sort_order'] ?? 0 ) <=> ( $b['sort_order'] ?? 0 );
+				return 0 !== $sort ? $sort : strcmp( (string) ( $a['name'] ?? '' ), (string) ( $b['name'] ?? '' ) );
 			}
 		);
 
-		return apply_filters( 'spider_boxes_get_all_field_types', $active_field_types );
+		return apply_filters( 'spider_boxes_get_all_field_types', $active );
 	}
 
 	/**
-	 * Get a specific field type
-	 *
-	 * @param string $type Field type name
-	 * @return array|null
+	 * @return array<string, mixed>|null
 	 */
-	public function get_field_type( $type ) {
-		return $this->field_types->get( $type );
+	public function get_field_type( string $type ): ?array {
+		$config = $this->field_types->get( $type );
+		return is_array( $config ) ? $config : null;
 	}
 
 	/**
-	 * Get registered fields
+	 * Alias used by older renderers.
 	 *
-	 * @param string $parent Optional. Parent component ID to filter by
-	 * @return Collection
+	 * @return array<string, mixed>|null
 	 */
-	public function get_fields( $parent = '' ) {
+	public function get( string $type ): ?array {
+		return $this->get_field_type( $type );
+	}
+
+	public function get_fields( string $parent = '' ): Collection {
 		$fields = $this->fields;
-
-		if ( ! empty( $parent ) ) {
-			$fields = $fields->filter(
-				function ( $field ) use ( $parent ) {
-					return $field['parent'] === $parent;
-				}
-			);
+		if ( '' !== $parent ) {
+			$fields = $fields->filter( static fn( array $field ): bool => ( $field['parent'] ?? '' ) === $parent );
 		}
 
 		return apply_filters( 'spider_boxes_get_fields', $fields, $parent );
 	}
 
 	/**
-	 * Get a specific field
-	 *
-	 * @param string $id Field ID
-	 * @return array|null
+	 * @return array<string, mixed>|null
 	 */
-	public function get_field( $id ) {
-		return $this->fields->get( $id );
+	public function get_field( string $id ): ?array {
+		$field = $this->fields->get( $id );
+		return is_array( $field ) ? $field : null;
 	}
 
-	/**
-	 * Remove a field
-	 *
-	 * @param string $id Field ID
-	 * @return bool
-	 */
-	public function remove_field( $id ) {
+	public function remove_field( string $id ): bool {
 		if ( ! $this->fields->has( $id ) ) {
 			return false;
 		}
 
 		$this->fields->forget( $id );
-
-		/**
-		 * Fires after a field is removed
-		 *
-		 * @param string $id Field ID
-		 */
 		do_action( 'spider_boxes_field_removed', $id );
-
 		return true;
 	}
 
-	/**
-	 * Check if field type exists
-	 *
-	 * @param string $type Field type name
-	 * @return bool
-	 */
-	public function field_type_exists( $type ) {
+	public function field_type_exists( string $type ): bool {
 		return $this->field_types->has( $type );
 	}
 
-	/**
-	 * Check if field exists
-	 *
-	 * @param string $id Field ID
-	 * @return bool
-	 */
-	public function field_exists( $id ) {
+	public function field_exists( string $id ): bool {
 		return $this->fields->has( $id );
 	}
 }

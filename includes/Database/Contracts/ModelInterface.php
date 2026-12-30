@@ -1,91 +1,48 @@
 <?php
 /**
- * Model Interface
+ * Model contract.
  *
  * @package SpiderBoxes\Database\Contracts
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Database\Contracts;
 
-/**
- * Model Interface
- */
 interface ModelInterface {
 
 	/**
-	 * Create new model instance
-	 *
-	 * @param array $attributes Model attributes.
-	 * @return static
+	 * @param array<string, mixed> $attributes Model attributes.
 	 */
-	public static function create( array $attributes = array() );
+	public static function create( array $attributes = array() ): static;
 
 	/**
-	 * Create model from database row
-	 *
-	 * @param array $row Database row.
-	 * @return static
+	 * @param array<string, mixed> $row Database row.
 	 */
-	public static function from_database( array $row );
+	public static function from_database( array $row ): static;
 
 	/**
-	 * Fill model with attributes
-	 *
-	 * @param array $attributes Attributes to fill.
-	 * @return $this
+	 * @param array<string, mixed> $attributes Attributes to fill.
 	 */
-	public function fill( array $attributes );
+	public function fill( array $attributes ): static;
+
+	public function set_attribute( string $key, mixed $value ): static;
+
+	public function get_attribute( string $key, mixed $default = null ): mixed;
 
 	/**
-	 * Set attribute value
-	 *
-	 * @param string $key Attribute key.
-	 * @param mixed  $value Attribute value.
-	 * @return $this
+	 * @return array<string, mixed>
 	 */
-	public function set_attribute( $key, $value );
+	public function to_array(): array;
+
+	public function to_json(): string;
 
 	/**
-	 * Get attribute value
-	 *
-	 * @param string $key Attribute key.
-	 * @param mixed  $default Default value.
-	 * @return mixed
+	 * @return array<string, mixed>
 	 */
-	public function get_attribute( $key, $default = null );
+	public function to_database(): array;
 
-	/**
-	 * Convert to array
-	 *
-	 * @return array
-	 */
-	public function to_array();
+	public function is_dirty(): bool;
 
-	/**
-	 * Convert to JSON
-	 *
-	 * @return string
-	 */
-	public function to_json();
-
-	/**
-	 * Prepare for database storage
-	 *
-	 * @return array
-	 */
-	public function to_database();
-
-	/**
-	 * Check if model has been modified
-	 *
-	 * @return bool
-	 */
-	public function is_dirty();
-
-	/**
-	 * Validate model data
-	 *
-	 * @return bool
-	 */
-	public function is_valid();
+	public function is_valid(): bool;
 }

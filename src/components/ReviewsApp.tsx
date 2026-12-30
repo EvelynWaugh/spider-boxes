@@ -128,21 +128,20 @@ export const ReviewsApp: React.FC<ReviewsAppProps> = ({ productId }) => {
   );
 
   // Fetch review fields
-  const { data: fieldsData, isLoading: fieldsLoading } = useQuery({
+  const { data: fieldsData } = useQuery({
     queryKey: ["review-fields"],
     queryFn: getReviewFields,
     staleTime: 10 * 60 * 1000, // 10 minutes
   });
 
   const reviewFields: DynamicField[] = useMemo(() => {
-    // Return empty array if data is not ready
-    if (!fieldsData?.fields || typeof fieldsData.fields !== "object") {
+    const rawFields = (fieldsData as any)?.fields ?? fieldsData;
+    if (!rawFields || typeof rawFields !== "object") {
       return [];
     }
 
     try {
-      const fields = Object.values(fieldsData.fields);
-      // Ensure we have an array and all elements are valid
+      const fields = Object.values(rawFields) as DynamicField[];
       return Array.isArray(fields) ? fields.filter((field) => field && typeof field === "object") : [];
     } catch (error) {
       console.error("Error processing review fields:", error);
@@ -320,11 +319,10 @@ export const ReviewsApp: React.FC<ReviewsAppProps> = ({ productId }) => {
         params.set("order", sort.desc ? "DESC" : "ASC");
       }
 
-      return get(`/reviews?${params.toString()}`);
+      return get<{ reviews: Review[]; total: number; pages: number }>(`/reviews?${params.toString()}`);
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
-  console.log("Reviews data:", reviewsData);
   const reviews = reviewsData?.reviews || [];
   const totalItems = reviewsData?.total || 0;
   const totalPages = reviewsData?.pages || 1;

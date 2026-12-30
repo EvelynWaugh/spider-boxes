@@ -1,81 +1,41 @@
 <?php
 /**
- * Button Field
+ * Button field.
  *
  * @package SpiderBoxes\Fields
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Fields;
 
-/**
- * Button Field Class
- */
 class ButtonField extends BaseField {
 
-	/**
-	 * Get default configuration
-	 *
-	 * @return array
-	 */
-	protected function get_defaults() {
+	protected function get_defaults(): array {
 		return array_merge(
 			parent::get_defaults(),
 			array(
 				'type'        => 'button',
-				'button_type' => 'button', // button, submit, reset
+				'button_type' => 'button',
 				'onclick'     => '',
-				'variant'     => 'primary', // primary, secondary, danger
 			)
 		);
 	}
 
-	/**
-	 * Render field
-	 *
-	 * @param mixed $value Current value
-	 * @return string
-	 */
-	public function render( $value = null ) {
-		$label       = ! empty( $this->config['label'] ) ? $this->config['label'] : $this->config['title'];
-		$button_type = $this->config['button_type'];
-		$onclick     = $this->config['onclick'];
-		$variant     = $this->config['variant'];
-
-		$button_class = 'spider-boxes-button';
-		switch ( $variant ) {
-			case 'secondary':
-				$button_class .= ' spider-boxes-button-secondary';
-				break;
-			case 'danger':
-				$button_class .= ' spider-boxes-button-danger';
-				break;
-			default:
-				$button_class .= ' spider-boxes-button-primary';
-				break;
-		}
-
+	public function render( mixed $value = null ): string {
+		$label = (string) ( $this->config['label'] ?: $this->config['title'] ?: __( 'Button', 'spider-boxes' ) );
 		$attrs = array(
-			'type'  => $button_type,
-			'class' => $button_class,
-			'name'  => $this->id,
+			'type'  => (string) $this->config['button_type'],
+			'class' => 'spider-boxes-button spider-boxes-button-primary',
 		);
-
-		if ( ! empty( $onclick ) ) {
-			$attrs['onclick'] = $onclick;
+		if ( ! empty( $this->config['onclick'] ) ) {
+			$attrs['onclick'] = (string) $this->config['onclick'];
 		}
 
-		$content = '<button' . $this->get_attributes( $attrs ) . '>' . esc_html( $label ) . '</button>';
-
-		return $this->wrap_field( $content );
+		return $this->wrap_field( '<button' . $this->get_attributes( $attrs ) . '>' . esc_html( $label ) . '</button>' );
 	}
 
-	/**
-	 * Sanitize field value (buttons don't typically have values)
-	 *
-	 * @param mixed $value Raw value
-	 * @return string
-	 */
-	public function sanitize( $value ) {
-		return sanitize_text_field( $value );
+	public function sanitize( mixed $value ): string {
+		return sanitize_text_field( (string) $value );
 	}
 }

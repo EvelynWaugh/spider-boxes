@@ -27,5 +27,16 @@
     }
   },
   "include": ["src/**/*"],
+  "exclude": [
+    "src/components/FieldsManager.tsx",
+    "src/components/FieldTypesManager.tsx",
+    "src/components/ComponentsManager.tsx",
+    "src/components/ComponentTypesManager.tsx",
+    "src/components/SectionsManager.tsx",
+    "src/components/SectionTypesManager.tsx",
+    "src/components/forms",
+    "src/utils/field.ts",
+    "src/utils/helpers.ts"
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

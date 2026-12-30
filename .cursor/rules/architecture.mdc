@@ -1,0 +1,16 @@
+---
+description: Spider Boxes composition tree and layer boundaries
+alwaysApply: true
+---
+
+# Architecture
+
+Keep one tree: **Section → Component → Field**.
+
+- A section is the meta box. It has `slug`, `context`, and `screen`.
+- Components are layout only: `row`, `column`, `accordion`, `pane`, `tabs`, `tab`.
+- Fields belong to a section or a leaf component (`column`, `pane`, `tab`).
+- Do not put a field directly on a row, accordion, or tabs container.
+- Numeric `id` is the primary key. Unique `slug` is the meta key.
+
+Registries hold type catalogs. Repositories persist rows. `TreeService` is the only writer of section layout. `MetaBoxManager` renders and saves. Do not add a second parallel architecture.

@@ -1,29 +1,26 @@
 <?php
 /**
- * Field Type REST Controller
+ * Field REST controller.
  *
  * @package SpiderBoxes\API\Controllers
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\API\Controllers;
 
-use WP_REST_Request;
-use WP_REST_Response;
-use WP_REST_Server;
-use WP_Error;
+use SpiderBoxes\API\Middleware\PermissionMiddleware;
 use SpiderBoxes\Database\DatabaseManager;
+use SpiderBoxes\Database\Models\Field;
+use SpiderBoxes\Storage\StorageManager;
+use WP_REST_Request;
+use WP_REST_Server;
 
-/**
- * Field Type Controller Class
- */
 class FieldController extends BaseController {
 
-	/**
-	 * Register routes
-	 */
-	public function register_routes() {
+	public function __construct( private StorageManager $storage ) {}
 
-		// Fields endpoint
+	public function register_routes(): void {
 		register_rest_route(
 			$this->namespace,
 			'/fields',
@@ -41,7 +38,6 @@ class FieldController extends BaseController {
 			)
 		);
 
-		// Single field endpoint
 		register_rest_route(
 			$this->namespace,
 			'/fields/(?P<id>[\\w-]+)',
@@ -64,7 +60,6 @@ class FieldController extends BaseController {
 			)
 		);
 
-		// Field value endpoint
 		register_rest_route(
 			$this->namespace,
 			'/field-value',
@@ -72,223 +67,147 @@ class FieldController extends BaseController {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_field_value' ),
-					'permission_callback' => array( $this, 'check_permissions' ),
+					'permission_callback' => array( PermissionMiddleware::class , 'can_edit_object' ),
+					'args'                => array(
+						'object_id'   => array( 'required' => true ),
+						'object_type' => array( 'required' => true ),
+						'meta_key'    => array( 'required' => true ),
+					),
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'save_field_value' ),
-					'permission_callback' => array( $this, 'check_permissions' ),
+					'permission_callback' => array( PermissionMiddleware::class, 'can_edit_object' ),
 				),
 			)
 		);
 	}
 
-
-
-	/**
-	 * Get fields
-	 *
-	 * @param WP_REST_Request $request Request object
-	 * @return WP_REST_Response
-	 */
-	public function get_fields( $request ) {
-
-		$context = $request->get_param( 'context' );
-
-		// Get fields from database instead of registry.
-		$fields = DatabaseManager::get_all_fields( $context );
-
-		return rest_ensure_response( $fields );
-	}
-	/**
-	 * Get single field
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function get_field( $request ) {
-		$id = $request->get_param( 'id' );
-
-		// Get field configuration from database.
-		$field = DatabaseManager::get_field_config( $id );
-
-		if ( ! $field ) {
-			return new WP_Error( 'field_not_found', __( 'Field not found', 'spider-boxes' ), array( 'status' => 404 ) );
+	public function get_fields( WP_REST_Request $request ) {
+		$context = sanitize_key( (string) $request->get_param( 'context' ) );
+		$filters = array( '_order_by' => 'title' );
+		if ( '' !== $context ) {
+			$filters['context'] = $context;
+		}
+		if ( 'library' === $request->get_param( 'scope' ) ) {
+			$filters['parent_type'] = '';
 		}
 
-		return rest_ensure_response( $field );
+		$fields = DatabaseManager::get_repository( 'field' )->all( $filters )->map(
+			static fn( array $row ): array => Field::from_database( $row )->to_array()
+		)->values()->all();
+
+		return $this->success_response( $fields );
 	}
 
-	/**
-	 * Create field
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function create_field( $request ) {
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			$params = $request->get_params();
+	public function get_field( WP_REST_Request $request ) {
+		$row = DatabaseManager::get_repository( 'field' )->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Field not found.', 'spider-boxes' ), 404 );
 		}
 
-		// Sanitize and validate input.
-		$sanitized_config = DatabaseManager::sanitize_field_config( $params );
-		$validated_config = DatabaseManager::validate_field_config( $sanitized_config );
+		return $this->success_response( Field::from_database( $row )->to_array() );
+	}
 
-		if ( is_wp_error( $validated_config ) ) {
-			return $validated_config;
+	public function create_field( WP_REST_Request $request ) {
+		$params = $this->params( $request );
+		$error  = $this->validate_required_fields( $params, array( 'type', 'title' ) );
+		if ( $error ) {
+			return $error;
 		}
 
-		// Save field configuration to database.
-		$success = DatabaseManager::save_field_config( $validated_config['id'], $validated_config );
-
-		if ( ! $success ) {
-			return new WP_Error( 'create_failed', __( 'Failed to create field', 'spider-boxes' ), array( 'status' => 500 ) );
+		$slug = DatabaseManager::unique_slug( 'field', (string) ( $params['slug'] ?? $params['name'] ?? $params['title'] ) );
+		$id   = DatabaseManager::get_repository( 'field' )->create( $this->normalize( $params, $slug ) );
+		if ( false === $id ) {
+			return $this->error_response( 'create_failed', __( 'Could not create field.', 'spider-boxes' ), 500 );
 		}
 
-		// Also register with field registry for runtime usage.
-		$field_registry = spider_boxes()->get_container()->get( 'fieldRegistry' );
-		$field_registry->register_field( $validated_config['id'], $validated_config );
+		$row = DatabaseManager::get_repository( 'field' )->find( (int) $id );
+		return $this->success_response( $row, __( 'Field created.', 'spider-boxes' ), 201 );
+	}
 
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'id'      => $validated_config['id'],
-				'field'   => $validated_config,
-			)
+	public function update_field( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'field' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Field not found.', 'spider-boxes' ), 404 );
+		}
+
+		$params = $this->params( $request );
+		$slug   = isset( $params['slug'] ) ? DatabaseManager::unique_slug( 'field', (string) $params['slug'], (int) $row['id'] ) : (string) $row['slug'];
+		$repo->update( (int) $row['id'], $this->normalize( array_merge( $row, $params ), $slug ) );
+
+		return $this->success_response( $repo->find( (int) $row['id'] ), __( 'Field updated.', 'spider-boxes' ) );
+	}
+
+	public function delete_field( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'field' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Field not found.', 'spider-boxes' ), 404 );
+		}
+
+		$repo->delete( (int) $row['id'] );
+		return $this->success_response( array( 'deleted' => true ) );
+	}
+
+	public function get_field_value( WP_REST_Request $request ) {
+		$value = $this->storage->get(
+			absint( $request->get_param( 'object_id' ) ),
+			sanitize_key( (string) $request->get_param( 'object_type' ) ),
+			sanitize_text_field( (string) $request->get_param( 'meta_key' ) ),
+			sanitize_key( (string) ( $request->get_param( 'context' ) ?: 'default' ) )
 		);
+
+		return $this->success_response( array( 'value' => $value ) );
 	}
 
-	/**
-	 * Update field
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_field( $request ) {
-		$id     = $request->get_param( 'id' );
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			$params = $request->get_params();
+	public function save_field_value( WP_REST_Request $request ) {
+		$params = $this->params( $request );
+		$error  = $this->validate_required_fields( $params, array( 'object_id', 'object_type', 'meta_key' ) );
+		if ( $error ) {
+			return $error;
 		}
 
-		// Check if field exists in database.
-		$existing_config = DatabaseManager::get_field_config( $id );
-		if ( ! $existing_config ) {
-			return new WP_Error( 'field_not_found', __( 'Field not found', 'spider-boxes' ), array( 'status' => 404 ) );
-		}
-
-		// Merge with existing config and ensure ID is preserved.
-		$params['id']   = $id;
-		$updated_config = array_merge( $existing_config, $params );
-
-		// Sanitize and validate input.
-		$sanitized_config = DatabaseManager::sanitize_field_config( $updated_config );
-		$validated_config = DatabaseManager::validate_field_config( $sanitized_config );
-
-		if ( is_wp_error( $validated_config ) ) {
-			return $validated_config;
-		}
-
-		// Save updated field configuration to database.
-		$success = DatabaseManager::save_field_config( $id, $validated_config );
-
-		if ( ! $success ) {
-			return new WP_Error( 'update_failed', __( 'Failed to update field', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		// Also update field registry for runtime usage.
-		$field_registry = spider_boxes()->get_container()->get( 'fieldRegistry' );
-		$field_registry->remove_field( $id );
-		$field_registry->register_field( $id, $validated_config );
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'field'   => $validated_config,
-			)
+		$this->storage->set(
+			absint( $params['object_id'] ),
+			sanitize_key( (string) $params['object_type'] ),
+			sanitize_text_field( (string) $params['meta_key'] ),
+			$params['meta_value'] ?? '',
+			sanitize_key( (string) ( $params['context'] ?? 'default' ) )
 		);
+
+		return $this->success_response( array( 'saved' => true ) );
 	}
 
 	/**
-	 * Delete field
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
+	 * @param array<string, mixed> $params Incoming data.
+	 * @return array<string, mixed>
 	 */
-	public function delete_field( $request ) {
-		$id = $request->get_param( 'id' );
-
-		// Check if field exists in database.
-		$existing_config = DatabaseManager::get_field_config( $id );
-		if ( ! $existing_config ) {
-			return new WP_Error( 'field_not_found', __( 'Field not found', 'spider-boxes' ), array( 'status' => 404 ) );
+	private function normalize( array $params, string $slug ): array {
+		$settings = $params['settings'] ?? array();
+		if ( ! is_array( $settings ) ) {
+			$settings = array();
+		}
+		foreach ( array( 'placeholder', 'options', 'multiple', 'required', 'min', 'max', 'step', 'rows', 'mime_types', 'fields' ) as $key ) {
+			if ( array_key_exists( $key, $params ) ) {
+				$settings[ $key ] = $params[ $key ];
+			}
 		}
 
-		// Delete from database first.
-		$database_success = DatabaseManager::delete_field_config( $id );
-		if ( ! $database_success ) {
-			return new WP_Error( 'delete_failed', __( 'Failed to delete field from database', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		// Also delete related meta values.
-		DatabaseManager::delete_field_meta( $id );
-
-		// Remove from runtime registry as well.
-		$field_registry = spider_boxes()->get_container()->get( 'fieldRegistry' );
-		$field_registry->remove_field( $id );
-
-		return rest_ensure_response( array( 'success' => true ) );
-	}
-
-	/**
-	 * Get field value
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function get_field_value( $request ) {
-		$object_id   = $request->get_param( 'object_id' );
-		$object_type = $request->get_param( 'object_type' );
-		$meta_key    = $request->get_param( 'meta_key' );
-		$context     = $request->get_param( 'context' ) ? $request->get_param( 'context' ) : 'default';
-
-		if ( ! $object_id || ! $object_type || ! $meta_key ) {
-			return new WP_Error( 'missing_parameters', __( 'Missing required parameters', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		// Get value from database using DatabaseManager.
-		$value = DatabaseManager::get_meta( $object_id, $object_type, $meta_key, $context );
-
-		return rest_ensure_response( array( 'value' => $value ) );
-	}
-
-	/**
-	 * Save field value
-	 *
-	 * @param WP_REST_Request $request Request object
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function save_field_value( $request ) {
-		$params      = $request->get_json_params();
-		$object_id   = $params['object_id'] ?? '';
-		$object_type = $params['object_type'] ?? '';
-		$meta_key    = $params['meta_key'] ?? '';
-		$meta_value  = $params['meta_value'] ?? '';
-		$context     = $params['context'] ?? 'default';
-
-		if ( ! $object_id || ! $object_type || ! $meta_key ) {
-			return new WP_Error( 'missing_parameters', __( 'Missing required parameters', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$success = DatabaseManager::save_meta( $object_id, $object_type, $meta_key, $meta_value, $context );
-
-		if ( ! $success ) {
-			return new WP_Error( 'save_failed', __( 'Failed to save field value', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response( array( 'success' => true ) );
+		return array(
+			'slug'        => $slug,
+			'type'        => sanitize_key( (string) ( $params['type'] ?? 'text' ) ),
+			'name'        => $slug,
+			'title'       => sanitize_text_field( (string) ( $params['title'] ?? $slug ) ),
+			'description' => sanitize_textarea_field( (string) ( $params['description'] ?? '' ) ),
+			'context'     => sanitize_key( (string) ( $params['context'] ?? 'default' ) ),
+			'parent_type' => sanitize_key( (string) ( $params['parent_type'] ?? '' ) ),
+			'parent_id'   => absint( $params['parent_id'] ?? 0 ),
+			'sort_order'  => (int) ( $params['sort_order'] ?? 0 ),
+			'value'       => $params['value'] ?? '',
+			'settings'    => $settings,
+			'is_active'   => isset( $params['is_active'] ) ? (int) (bool) $params['is_active'] : 1,
+		);
 	}
 }

@@ -1,0 +1,19 @@
+---
+description: PHP 8.3 standards for Spider Boxes
+globs: **/*.php
+alwaysApply: false
+---
+
+# PHP 8.3
+
+- Use `declare(strict_types=1);` and the `SpiderBoxes\` PSR-4 namespace.
+- Type properties, parameters, and returns. Use constructor promotion for injected services.
+- Prefer constructor injection over `spider_boxes()->get()`.
+- Field classes are constructed as `new $class( $id, $config )`.
+- Escape output, sanitize input, and check nonces/capabilities on save paths.
+
+```php
+public function __construct(
+    private FieldFactory $field_factory,
+) {}
+```

@@ -1,6 +1,4 @@
-import React, { useCallback, useState, useEffect } from "react";
-
-import { FormApi } from "@tanstack/react-form";
+import React from "react";
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -14,7 +12,7 @@ import MediaField from "@/components/ui/MediaField";
 
 import * as SelectRadix from "@radix-ui/react-select";
 
-import { PlusIcon, ChevronDownIcon, CheckIcon } from "@radix-ui/react-icons";
+import { ChevronDownIcon, CheckIcon } from "@radix-ui/react-icons";
 
 import { useFieldValidation } from "@/hooks/useFieldValidation";
 
@@ -52,7 +50,7 @@ interface DynamicFieldRendererProps {
   // value: any;
   onChange?: (value: any) => void; // Changed to a simpler callback
   // onChange: (fieldId: string, isMeta: boolean | undefined, value: any) => void;
-  formApi: FormApi<any, any>;
+  formApi: any;
   validationRules?: {
     required?: boolean;
     minLength?: number;
@@ -82,7 +80,7 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
     enabled: asyncOptions && field.type === "product_select" && !field.value, // Only fetch if no specific product is set
   });
 
-  const products: Product[] = productsData?.products || [];
+  const products: Product[] = (productsData as { products?: Product[] } | undefined)?.products || [];
 
   const renderField = () => {
     // The component now relies solely on TanStack Form
@@ -97,7 +95,7 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
           // onBlur: validateField,
         }}
       >
-        {(fieldApi) => {
+        {(fieldApi: any) => {
           // fieldApi provides everything: value, errors, and the change handler.
           // This is the clean, single-source-of-truth approach.
           return renderFieldInput(
@@ -382,6 +380,34 @@ export const DynamicFieldRenderer: React.FC<DynamicFieldRendererProps> = ({
           </div>
         );
 
+      case "wysiwyg":
+        return (
+          <textarea
+            value={currentValue || ""}
+            onChange={(e) => handleChange(e.target.value)}
+            rows={field.rows || 4}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md"
+          />
+        );
+      case "react-select":
+        return (
+          <select value={currentValue || ""} onChange={(e) => handleChange(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md">
+            <option value="">{field.placeholder || "Select"}</option>
+            {Object.entries(field.options || {}).map(([value, label]) => (
+              <option key={value} value={value}>
+                {String(label)}
+              </option>
+            ))}
+          </select>
+        );
+      case "button":
+        return (
+          <button type="button" className="px-3 py-2 rounded-md bg-blue-600 text-white">
+            {field.title}
+          </button>
+        );
+      case "repeater":
+        return <div className="text-sm text-gray-600">Repeater fields are edited on the WordPress screen after the section is saved.</div>;
       default:
         return <div className="text-gray-500 italic">Unsupported field type: {field.type}</div>;
     }

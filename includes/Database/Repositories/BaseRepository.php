@@ -1,289 +1,173 @@
 <?php
 /**
- * Base Repository
+ * Base repository using stellarwp/db.
  *
  * @package SpiderBoxes\Database\Repositories
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Database\Repositories;
 
+use Illuminate\Support\Collection;
 use SpiderBoxes\Database\Contracts\RepositoryInterface;
 use StellarWP\DB\DB;
 
-/**
- * Base Repository Class
- */
 abstract class BaseRepository implements RepositoryInterface {
 
-	/**
-	 * Table name
-	 *
-	 * @var string
-	 */
-	protected $table;
+	protected string $table = '';
+
+	protected string $primary_key = 'id';
 
 	/**
-	 * Primary key
-	 *
-	 * @var string
+	 * @var array<int, string>
 	 */
-	protected $primary_key = 'id';
+	protected array $serializable = array();
 
 	/**
-	 * Serializable fields
-	 *
-	 * @var array
+	 * @var array<int, string>
 	 */
-	protected $serializable = array();
+	protected array $fillable = array();
 
-	/**
-	 * Fillable fields
-	 *
-	 * @var array
-	 */
-	protected $fillable = array();
-
-	/**
-	 * Constructor
-	 */
 	public function __construct() {
-		if ( empty( $this->table ) ) {
-			throw new \Exception( 'Table name must be defined in repository.' );
+		if ( '' === $this->table ) {
+			throw new \RuntimeException( 'Table name must be defined in repository.' );
 		}
 	}
 
-	/**
-	 * Find a record by ID
-	 *
-	 * @param mixed $id Record ID.
-	 * @return array|null
-	 */
-	public function find( $id ) {
-		try {
-			$result = DB::table( $this->table )
-				->where( $this->primary_key, $id )
-				->get( ARRAY_A );
+	public function find( int|string $id ): ?array {
+		$result = DB::table( $this->table )
+			->where( $this->primary_key, $id )
+			->get( ARRAY_A );
 
-			if ( ! $result ) {
-				return null;
-			}
-
-			return $this->unserialize_data( $result );
-
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to find record in %s: %s', $this->table, $e->getMessage() ) );
-			return null;
-		}
+		return $result ? $this->unserialize_data( $result ) : null;
 	}
 
-	/**
-	 * Get all records
-	 *
-	 * @param array $filters Optional filters.
-	 * @return array
-	 */
-	public function all( $filters = array() ) {
-		try {
-			$query = DB::table( $this->table );
+	public function find_by( string $field, mixed $value ): ?array {
+		$result = DB::table( $this->table )
+			->where( $field, $value )
+			->get( ARRAY_A );
 
-			// Apply filters
-			if ( ! empty( $filters ) ) {
-				$query = $this->apply_filters( $query, $filters );
-			}
-
-			$results = $query->getAll( ARRAY_A );
-
-			if ( ! $results ) {
-				return array();
-			}
-
-			// Unserialize data for each record
-			$processed_results = array();
-			foreach ( $results as $result ) {
-				$processed_results[] = $this->unserialize_data( $result );
-			}
-
-			return apply_filters( "spider_boxes_get_all_{$this->table}", $processed_results, $filters );
-
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to get all records from %s: %s', $this->table, $e->getMessage() ) );
-			return array();
-		}
+		return $result ? $this->unserialize_data( $result ) : null;
 	}
 
-	/**
-	 * Create a new record
-	 *
-	 * @param array $data Record data.
-	 * @return bool|int
-	 */
-	public function create( $data ) {
-		try {
-			$data = $this->prepare_data( $data );
-			$data = $this->serialize_data( $data );
-
-			do_action( "spider_boxes_before_create_{$this->table}", $data );
-
-			$result = DB::table( $this->table )->insert( $data );
-
-			if ( $result !== false ) {
-				do_action( "spider_boxes_after_create_{$this->table}", $data, $result );
+	public function find_by_id_or_slug( int|string $id_or_slug ): ?array {
+		if ( is_numeric( $id_or_slug ) ) {
+			$found = $this->find( (int) $id_or_slug );
+			if ( $found ) {
+				return $found;
 			}
+		}
 
-			return $result;
+		if ( in_array( 'slug', $this->fillable, true ) ) {
+			return $this->find_by( 'slug', (string) $id_or_slug );
+		}
 
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to create record in %s: %s', $this->table, $e->getMessage() ) );
+		if ( in_array( 'type', $this->fillable, true ) ) {
+			return $this->find_by( 'type', (string) $id_or_slug );
+		}
+
+		return null;
+	}
+
+	public function all( array $filters = array() ): Collection {
+		$query = DB::table( $this->table )->select( '*' );
+		$query = $this->apply_filters( $query, $filters );
+		$rows  = $query->getAll( ARRAY_A );
+
+		if ( ! $rows ) {
+			return collect();
+		}
+
+		return collect( $rows )->map( fn( array $row ): array => $this->unserialize_data( $row ) )->values();
+	}
+
+	public function create( array $data ): int|false {
+		$data   = $this->serialize_data( $this->prepare_data( $data ) );
+		$result = DB::table( $this->table )->insert( $data );
+
+		if ( false === $result ) {
 			return false;
 		}
+
+		return (int) DB::last_insert_id();
 	}
 
-	/**
-	 * Update a record
-	 *
-	 * @param mixed $id Record ID.
-	 * @param array $data Updated data.
-	 * @return bool
-	 */
-	public function update( $id, $data ) {
-		try {
-			if ( ! $this->exists( $id ) ) {
-				return false;
-			}
-
-			$data = $this->prepare_data( $data );
-			$data = $this->serialize_data( $data );
-
-			do_action( "spider_boxes_before_update_{$this->table}", $id, $data );
-
-			$result = DB::table( $this->table )
-				->where( $this->primary_key, $id )
-				->update( $data );
-
-			if ( $result !== false ) {
-				do_action( "spider_boxes_after_update_{$this->table}", $id, $data );
-			}
-
-			return $result !== false;
-
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to update record in %s: %s', $this->table, $e->getMessage() ) );
+	public function update( int|string $id, array $data ): bool {
+		if ( ! $this->exists( $id ) ) {
 			return false;
 		}
+
+		$data   = $this->serialize_data( $this->prepare_data( $data ) );
+		$result = DB::table( $this->table )
+			->where( $this->primary_key, $id )
+			->update( $data );
+
+		return false !== $result;
 	}
 
-	/**
-	 * Delete a record
-	 *
-	 * @param mixed $id Record ID.
-	 * @return bool
-	 */
-	public function delete( $id ) {
-		try {
-			if ( ! $this->exists( $id ) ) {
-				return false;
-			}
-
-			do_action( "spider_boxes_before_delete_{$this->table}", $id );
-
-			$result = DB::table( $this->table )
-				->where( $this->primary_key, $id )
-				->delete();
-
-			if ( $result !== false ) {
-				do_action( "spider_boxes_after_delete_{$this->table}", $id );
-			}
-
-			return $result !== false;
-
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to delete record from %s: %s', $this->table, $e->getMessage() ) );
+	public function delete( int|string $id ): bool {
+		if ( ! $this->exists( $id ) ) {
 			return false;
 		}
+
+		$result = DB::table( $this->table )
+			->where( $this->primary_key, $id )
+			->delete();
+
+		return false !== $result;
 	}
 
-	/**
-	 * Check if a record exists
-	 *
-	 * @param mixed $id Record ID.
-	 * @return bool
-	 */
-	public function exists( $id ) {
-		try {
-			$result = DB::table( $this->table )
-				->where( $this->primary_key, $id )
-				->get();
+	public function exists( int|string $id ): bool {
+		$result = DB::table( $this->table )
+			->where( $this->primary_key, $id )
+			->get();
 
-			return $result !== null;
+		return null !== $result;
+	}
 
-		} catch ( \Exception $e ) {
+	public function slug_exists( string $slug, ?int $ignore_id = null ): bool {
+		$query = DB::table( $this->table )->where( 'slug', $slug );
+		$row   = $query->get( ARRAY_A );
+
+		if ( ! $row ) {
 			return false;
 		}
+
+		return null === $ignore_id || (int) $row['id'] !== $ignore_id;
 	}
 
 	/**
-	 * Find by field value
-	 *
-	 * @param string $field Field name.
-	 * @param mixed  $value Field value.
-	 * @return array|null
+	 * @param array<int, mixed> $values Values.
 	 */
-	public function find_by( $field, $value ) {
-		try {
-			$result = DB::table( $this->table )
-				->where( $field, $value )
-				->get( ARRAY_A );
-
-			if ( ! $result ) {
-				return null;
-			}
-
-			return $this->unserialize_data( $result );
-
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to find by %s in %s: %s', $field, $this->table, $e->getMessage() ) );
-			return null;
+	public function where_in( string $field, array $values ): Collection {
+		if ( array() === $values ) {
+			return collect();
 		}
-	}
 
-	/**
-	 * Get records where field value is in array
-	 *
-	 * @param string $field Field name.
-	 * @param array  $values Array of values.
-	 * @return array
-	 */
-	public function where_in( $field, $values ) {
-		try {
-			$results = DB::table( $this->table )
-				->whereIn( $field, $values )
-				->getAll( ARRAY_A );
+		$rows = DB::table( $this->table )
+			->whereIn( $field, $values )
+			->getAll( ARRAY_A );
 
-			if ( ! $results ) {
-				return array();
-			}
-
-			$processed_results = array();
-			foreach ( $results as $result ) {
-				$processed_results[] = $this->unserialize_data( $result );
-			}
-
-			return $processed_results;
-
-		} catch ( \Exception $e ) {
-			error_log( sprintf( 'Spider Boxes: Failed to get records where %s in %s: %s', $field, $this->table, $e->getMessage() ) );
-			return array();
+		if ( ! $rows ) {
+			return collect();
 		}
+
+		return collect( $rows )->map( fn( array $row ): array => $this->unserialize_data( $row ) )->values();
 	}
 
 	/**
-	 * Apply filters to query
-	 *
-	 * @param object $query DB query object.
-	 * @param array  $filters Filters to apply.
-	 * @return object Modified query.
+	 * @param object               $query Query builder.
+	 * @param array<string, mixed> $filters Filters.
 	 */
-	protected function apply_filters( $query, $filters ) {
+	protected function apply_filters( object $query, array $filters ): object {
+		$order_by        = $filters['_order_by'] ?? 'id';
+		$order_direction = strtoupper( (string) ( $filters['_order_direction'] ?? 'ASC' ) );
+		$limit           = $filters['_limit'] ?? null;
+		$offset          = $filters['_offset'] ?? null;
+
+		unset( $filters['_order_by'], $filters['_order_direction'], $filters['_limit'], $filters['_offset'] );
+
 		foreach ( $filters as $field => $value ) {
 			if ( is_array( $value ) ) {
 				$query->whereIn( $field, $value );
@@ -292,56 +176,45 @@ abstract class BaseRepository implements RepositoryInterface {
 			}
 		}
 
-		// Apply ordering if specified
-		if ( isset( $filters['_order_by'] ) ) {
-			$direction = $filters['_order_direction'] ?? 'ASC';
-			$query->orderBy( $filters['_order_by'], $direction );
-		} else {
-			$query->orderBy( 'created_at', 'DESC' );
+		$query->orderBy( (string) $order_by, 'DESC' === $order_direction ? 'DESC' : 'ASC' );
+
+		if ( null !== $limit ) {
+			$query->limit( (int) $limit );
 		}
 
-		// Apply limits if specified
-		if ( isset( $filters['_limit'] ) ) {
-			$query->limit( (int) $filters['_limit'] );
+		if ( null !== $offset ) {
+			$query->offset( (int) $offset );
 		}
 
-		if ( isset( $filters['_offset'] ) ) {
-			$query->offset( (int) $filters['_offset'] );
-		}
-
-		return apply_filters( "spider_boxes_apply_filters_{$this->table}", $query, $filters );
+		return $query;
 	}
 
 	/**
-	 * Prepare data before saving
-	 *
-	 * @param array $data Raw data.
-	 * @return array Prepared data.
+	 * @param array<string, mixed> $data Raw data.
+	 * @return array<string, mixed>
 	 */
-	protected function prepare_data( $data ) {
-		// Only keep fillable fields if defined
-		if ( ! empty( $this->fillable ) ) {
-			$prepared = array();
-			foreach ( $this->fillable as $field ) {
-				if ( isset( $data[ $field ] ) ) {
-					$prepared[ $field ] = $data[ $field ];
-				}
+	protected function prepare_data( array $data ): array {
+		if ( array() === $this->fillable ) {
+			return $data;
+		}
+
+		$prepared = array();
+		foreach ( $this->fillable as $field ) {
+			if ( array_key_exists( $field, $data ) ) {
+				$prepared[ $field ] = $data[ $field ];
 			}
-			$data = $prepared;
 		}
 
-		return apply_filters( "spider_boxes_prepare_data_{$this->table}", $data );
+		return $prepared;
 	}
 
 	/**
-	 * Serialize data for storage
-	 *
-	 * @param array $data Data to serialize.
-	 * @return array Serialized data.
+	 * @param array<string, mixed> $data Data to serialize.
+	 * @return array<string, mixed>
 	 */
-	protected function serialize_data( $data ) {
+	protected function serialize_data( array $data ): array {
 		foreach ( $this->serializable as $field ) {
-			if ( isset( $data[ $field ] ) && is_array( $data[ $field ] ) ) {
+			if ( isset( $data[ $field ] ) && ( is_array( $data[ $field ] ) || is_object( $data[ $field ] ) ) ) {
 				$data[ $field ] = maybe_serialize( $data[ $field ] );
 			}
 		}
@@ -350,36 +223,20 @@ abstract class BaseRepository implements RepositoryInterface {
 	}
 
 	/**
-	 * Unserialize data after retrieval
-	 *
-	 * @param array $data Data to unserialize.
-	 * @return array Unserialized data.
+	 * @param array<string, mixed> $data Data to unserialize.
+	 * @return array<string, mixed>
 	 */
-	protected function unserialize_data( $data ) {
+	protected function unserialize_data( array $data ): array {
 		foreach ( $this->serializable as $field ) {
 			if ( isset( $data[ $field ] ) ) {
 				$data[ $field ] = maybe_unserialize( $data[ $field ] );
 			}
 		}
 
-		return apply_filters( "spider_boxes_unserialize_data_{$this->table}", $data );
+		return $data;
 	}
 
-	/**
-	 * Get table name
-	 *
-	 * @return string
-	 */
-	public function get_table() {
+	public function get_table(): string {
 		return $this->table;
-	}
-
-	/**
-	 * Get primary key
-	 *
-	 * @return string
-	 */
-	public function get_primary_key() {
-		return $this->primary_key;
 	}
 }

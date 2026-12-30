@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 
-import { PlusIcon, ChevronDownIcon, CheckIcon } from "@radix-ui/react-icons";
+import { PlusIcon } from "@radix-ui/react-icons";
 import { useForm } from "@tanstack/react-form";
 import { useAPI } from "@/hooks/useAPI";
 
@@ -22,14 +22,14 @@ interface ReviewFormData {
   author_url?: string;
   content: string;
   rating: number;
-  status: "approve" | "hold" | "spam" | "trash";
+  status: "approved" | "hold" | "spam" | "trash";
   verified?: boolean;
   meta: Record<string, any>;
 }
 
 export const AddReviewDialog: React.FC<AddReviewDialogProps> = ({ isOpen, onOpenChange, productId }) => {
   const queryClient = useQueryClient();
-  const { get, post, getReviewFields } = useAPI();
+  const { post, getReviewFields } = useAPI();
 
   // State for form values
 
@@ -42,7 +42,7 @@ export const AddReviewDialog: React.FC<AddReviewDialogProps> = ({ isOpen, onOpen
     enabled: isOpen,
   });
 
-  const reviewFields: DynamicField[] = fieldsData?.fields ? Object.values(fieldsData.fields) : []; // Fetch reviews with server-side pagination
+  const reviewFields: DynamicField[] = (fieldsData as any)?.fields ? Object.values((fieldsData as any).fields) : fieldsData && typeof fieldsData === "object" ? Object.values(fieldsData as any) : [];
 
   const form = useForm({
     defaultValues: {} as Record<string, any>,

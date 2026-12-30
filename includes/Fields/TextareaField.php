@@ -1,69 +1,41 @@
 <?php
 /**
- * Textarea Field
+ * Textarea field.
  *
  * @package SpiderBoxes\Fields
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Fields;
 
-/**
- * Textarea Field Class
- */
 class TextareaField extends BaseField {
 
-	/**
-	 * Get default configuration
-	 *
-	 * @return array
-	 */
-	protected function get_defaults() {
+	protected function get_defaults(): array {
 		return array_merge(
 			parent::get_defaults(),
 			array(
 				'type'        => 'textarea',
 				'placeholder' => '',
 				'rows'        => 4,
-				'cols'        => 50,
 			)
 		);
 	}
 
-	/**
-	 * Render field
-	 *
-	 * @param mixed $value Current value
-	 * @return string
-	 */
-	public function render( $value = null ) {
-		$value       = $value !== null ? $value : $this->config['value'];
-		$placeholder = $this->config['placeholder'];
-		$rows        = $this->config['rows'];
-		$cols        = $this->config['cols'];
-
+	public function render( mixed $value = null ): string {
+		$value = $value ?? $this->config['value'];
 		$attrs = array(
 			'class' => 'spider-boxes-textarea-field',
-			'name'  => $this->id,
-			'rows'  => $rows,
-			'cols'  => $cols,
+			'rows'  => (int) $this->config['rows'],
 		);
-
-		if ( ! empty( $placeholder ) ) {
-			$attrs['placeholder'] = $placeholder;
+		if ( ! empty( $this->config['placeholder'] ) ) {
+			$attrs['placeholder'] = $this->config['placeholder'];
 		}
 
-		$content = '<textarea' . $this->get_attributes( $attrs ) . '>' . esc_textarea( $value ) . '</textarea>';
-
-		return $this->wrap_field( $content );
+		return $this->wrap_field( '<textarea' . $this->get_attributes( $attrs ) . '>' . esc_textarea( (string) $value ) . '</textarea>' );
 	}
 
-	/**
-	 * Sanitize field value
-	 *
-	 * @param mixed $value Raw value
-	 * @return string
-	 */
-	public function sanitize( $value ) {
-		return sanitize_textarea_field( $value );
+	public function sanitize( mixed $value ): string {
+		return sanitize_textarea_field( (string) $value );
 	}
 }

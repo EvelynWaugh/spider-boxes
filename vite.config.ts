@@ -1,31 +1,28 @@
-import {defineConfig} from "vite";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import {resolve} from "path";
-import {fileURLToPath, URL} from "node:url";
+import { resolve } from "path";
+import { fileURLToPath, URL } from "node:url";
+import { writeFileSync } from "node:fs";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    watch: {
-      // Only watch frontend source files in dev mode
-      include: ["**/src/**/*"],
-      ignored: [
-        "**/*.php",
-        "**/includes/**",
-        "**/vendor/**",
-        "**/tests/**",
-        "**/node_modules/**",
-        "**/assets/dist/**",
-        "**/.git/**",
-        "**/composer.json",
-        "**/composer.lock",
-        "**/phpcs.xml",
-        "**/phpunit.xml",
-      ],
+function wordpressAssets() {
+  return {
+    name: "spider-boxes-wp-assets",
+    closeBundle() {
+      const version = Date.now().toString();
+      for (const entry of ["admin", "frontend"]) {
+        writeFileSync(
+          resolve(__dirname, `assets/dist/${entry}.asset.php`),
+          `<?php\nreturn array('dependencies' => array(), 'version' => '${version}');\n`
+        );
+      }
     },
-  },
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), wordpressAssets()],
   build: {
     outDir: "assets/dist",
     emptyOutDir: true,
@@ -40,25 +37,8 @@ export default defineConfig({
         chunkFileNames: "[name]-[hash].js",
         assetFileNames: "[name].[ext]",
       },
-      external: [],
     },
     manifest: true,
-    write: true,
-    // Configure build watch mode to exclude PHP files
-    watch: {
-      include: ["src/**/*"],
-      exclude: [
-        "**/*.php",
-        "**/includes/**",
-        "**/vendor/**",
-        "**/tests/**",
-        "**/node_modules/**",
-        "**/assets/dist/**",
-        "**/.git/**",
-        "**/composer.json",
-        "**/composer.lock",
-      ],
-    },
   },
   resolve: {
     alias: {

@@ -1,29 +1,24 @@
 <?php
 /**
- * Field Type REST Controller
+ * Component REST controller.
  *
  * @package SpiderBoxes\API\Controllers
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\API\Controllers;
 
-use WP_REST_Request;
-use WP_REST_Response;
-use WP_REST_Server;
-use WP_Error;
+use SpiderBoxes\Core\ComponentFactory;
 use SpiderBoxes\Database\DatabaseManager;
+use WP_REST_Request;
+use WP_REST_Server;
 
-/**
- * Field Type Controller Class
- */
 class ComponentController extends BaseController {
 
-	/**
-	 * Register routes
-	 */
-	public function register_routes() {
+	public function __construct( private ComponentFactory $factory ) {}
 
-			// Components endpoint.
+	public function register_routes(): void {
 		register_rest_route(
 			$this->namespace,
 			'/components',
@@ -41,7 +36,6 @@ class ComponentController extends BaseController {
 			)
 		);
 
-		// Single component endpoint
 		register_rest_route(
 			$this->namespace,
 			'/components/(?P<id>[\\w-]+)',
@@ -63,319 +57,72 @@ class ComponentController extends BaseController {
 				),
 			)
 		);
-
-			// Component creation with defaults endpoint
-		register_rest_route(
-			$this->namespace,
-			'/components/create-with-defaults',
-			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'create_component_with_defaults' ),
-				'permission_callback' => array( $this, 'check_permissions' ),
-			)
-		);
 	}
 
-		/**
-		 * Generate configuration fields based on component type supports
-		 *
-		 * @param array $component_type_config Component type configuration.
-		 * @return array
-		 */
-	private function generate_component_config_fields( $component_type_config ) {
-		$supports      = $component_type_config['supports'] ?? array();
-		$config_fields = array();
-
-		// Basic fields
-		$config_fields['title'] = array(
-			'type'        => 'text',
-			'label'       => __( 'Title', 'spider-boxes' ),
-			'description' => __( 'Component title', 'spider-boxes' ),
-			'required'    => true,
-		);
-
-		$config_fields['description'] = array(
-			'type'        => 'textarea',
-			'label'       => __( 'Description', 'spider-boxes' ),
-			'description' => __( 'Component description', 'spider-boxes' ),
-		);
-
-		// Add fields based on what the component type supports
-		foreach ( $supports as $support ) {
-			switch ( $support ) {
-				case 'icon':
-					$config_fields['icon'] = array(
-						'type'        => 'text',
-						'label'       => __( 'Icon', 'spider-boxes' ),
-						'description' => __( 'Component icon class or name', 'spider-boxes' ),
-					);
-					break;
-
-				case 'class':
-					$config_fields['class'] = array(
-						'type'        => 'text',
-						'label'       => __( 'CSS Class', 'spider-boxes' ),
-						'description' => __( 'Additional CSS classes', 'spider-boxes' ),
-					);
-					break;
-
-				case 'collapsed':
-					$config_fields['collapsed'] = array(
-						'type'        => 'switcher',
-						'label'       => __( 'Collapsed', 'spider-boxes' ),
-						'description' => __( 'Whether the component should be collapsed by default', 'spider-boxes' ),
-					);
-					break;
-
-				case 'active':
-					$config_fields['active'] = array(
-						'type'        => 'switcher',
-						'label'       => __( 'Active', 'spider-boxes' ),
-						'description' => __( 'Whether the component should be active by default', 'spider-boxes' ),
-					);
-					break;
-
-				case 'width':
-					$config_fields['width'] = array(
-						'type'        => 'select',
-						'label'       => __( 'Width', 'spider-boxes' ),
-						'description' => __( 'Component width', 'spider-boxes' ),
-						'options'     => array(
-							'auto' => __( 'Auto', 'spider-boxes' ),
-							'25%'  => __( '25%', 'spider-boxes' ),
-							'50%'  => __( '50%', 'spider-boxes' ),
-							'75%'  => __( '75%', 'spider-boxes' ),
-							'100%' => __( '100%', 'spider-boxes' ),
-						),
-					);
-					break;
-
-				case 'columns':
-					$config_fields['columns'] = array(
-						'type'        => 'range',
-						'label'       => __( 'Columns', 'spider-boxes' ),
-						'description' => __( 'Number of columns', 'spider-boxes' ),
-						'min'         => 1,
-						'max'         => 12,
-						'step'        => 1,
-					);
-					break;
-
-				case 'gap':
-					$config_fields['gap'] = array(
-						'type'        => 'select',
-						'label'       => __( 'Gap', 'spider-boxes' ),
-						'description' => __( 'Space between items', 'spider-boxes' ),
-						'options'     => array(
-							'none'   => __( 'None', 'spider-boxes' ),
-							'small'  => __( 'Small', 'spider-boxes' ),
-							'medium' => __( 'Medium', 'spider-boxes' ),
-							'large'  => __( 'Large', 'spider-boxes' ),
-						),
-					);
-					break;
-
-				case 'align':
-					$config_fields['align'] = array(
-						'type'        => 'select',
-						'label'       => __( 'Alignment', 'spider-boxes' ),
-						'description' => __( 'Content alignment', 'spider-boxes' ),
-						'options'     => array(
-							'left'   => __( 'Left', 'spider-boxes' ),
-							'center' => __( 'Center', 'spider-boxes' ),
-							'right'  => __( 'Right', 'spider-boxes' ),
-						),
-					);
-					break;
-			}
+	public function get_components( WP_REST_Request $request ) {
+		$filters = array( '_order_by' => 'sort_order' );
+		if ( $request->get_param( 'section_id' ) ) {
+			$filters['section_id'] = absint( $request->get_param( 'section_id' ) );
 		}
-		return apply_filters( 'spider_boxes_component_config_fields', $config_fields, $component_type_config );
+
+		return $this->success_response( DatabaseManager::get_repository( 'component' )->all( $filters )->values()->all() );
 	}
 
-		/**
-		 * Get components
-		 *
-		 * @param WP_REST_Request $request Request object.
-		 * @return WP_REST_Response
-		 */
-	public function get_components( $request ) {
-		$context    = $request->get_param( 'context' );
-		$components = DatabaseManager::get_all_components( $context );
+	public function get_component( WP_REST_Request $request ) {
+		$row = DatabaseManager::get_repository( 'component' )->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Component not found.', 'spider-boxes' ), 404 );
+		}
 
-		return rest_ensure_response( $components );
+		return $this->success_response( $row );
 	}
 
-		/**
-		 * Get single component
-		 *
-		 * @param WP_REST_Request $request Request object.
-		 * @return WP_REST_Response|WP_Error
-		 */
-	public function get_component( $request ) {
-		$id = $request->get_param( 'id' );
-
-		$component = DatabaseManager::get_component_config( $id );
-
-		if ( ! $component ) {
-			return new WP_Error( 'component_not_found', __( 'Component not found.', 'spider-boxes' ), array( 'status' => 404 ) );
+	public function create_component( WP_REST_Request $request ) {
+		$params = $this->params( $request );
+		$error  = $this->validate_required_fields( $params, array( 'type' ) );
+		if ( $error ) {
+			return $error;
 		}
 
-		return rest_ensure_response( $component );
-	}
-
-	/**
-	 * Create component
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function create_component( $request ) {
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'missing_data', __( 'Request data is required.', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$required_fields = array( 'id', 'type', 'title' );
-		foreach ( $required_fields as $field ) {
-			if ( empty( $params[ $field ] ) ) {
-				return new WP_Error( 'missing_field', sprintf( __( 'Missing required field: %s', 'spider-boxes' ), $field ), array( 'status' => 400 ) );
-			}
-		}
-
-		$component_data = array(
-			'id'          => sanitize_key( $params['id'] ),
-			'type'        => sanitize_key( $params['type'] ),
-			'title'       => sanitize_text_field( $params['title'] ),
-			'description' => sanitize_textarea_field( $params['description'] ?? '' ),
-			'context'     => sanitize_key( $params['context'] ?? 'default' ),
-			'settings'    => $params['settings'] ?? array(),
-			'is_active'   => (bool) ( $params['is_active'] ?? true ),
-		);
-
-		$success = DatabaseManager::save_component_config( $component_data['id'], $component_data );
-
-		if ( ! $success ) {
-			return new WP_Error( 'creation_failed', __( 'Failed to create component.', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'data'    => $component_data,
-			)
-		);
-	}
-
-	/**
-	 * Update component
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function update_component( $request ) {
-		$id     = $request->get_param( 'id' );
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'missing_data', __( 'Request data is required.', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$existing_config = DatabaseManager::get_component_config( $id );
-		if ( ! $existing_config ) {
-			return new WP_Error( 'component_not_found', __( 'Component not found.', 'spider-boxes' ), array( 'status' => 404 ) );
-		}
-
-		$params['id']   = $id;
-		$updated_config = array_merge( $existing_config, $params );
-
-		$component_data = array(
-			'id'          => $id,
-			'type'        => sanitize_key( $updated_config['type'] ),
-			'title'       => sanitize_text_field( $updated_config['title'] ),
-			'description' => sanitize_textarea_field( $updated_config['description'] ?? '' ),
-			'context'     => sanitize_key( $updated_config['context'] ?? 'default' ),
-			'settings'    => $updated_config['settings'] ?? array(),
-			'is_active'   => (bool) ( $updated_config['is_active'] ?? true ),
-		);
-
-		$success = DatabaseManager::save_component_config( $id, $component_data );
-
-		if ( ! $success ) {
-			return new WP_Error( 'update_failed', __( 'Failed to update component.', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'data'    => $component_data,
-			)
-		);
-	}
-
-	/**
-	 * Delete component
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function delete_component( $request ) {
-		$id = $request->get_param( 'id' );
-
-		if ( empty( $id ) ) {
-			return new WP_Error( 'missing_id', __( 'Component ID is required.', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$success = DatabaseManager::delete_component_config( $id );
-
-		if ( ! $success ) {
-			return new WP_Error( 'deletion_failed', __( 'Failed to delete component.', 'spider-boxes' ), array( 'status' => 500 ) );
-		}
-
-		return rest_ensure_response(
-			array(
-				'success' => true,
-				'message' => __( 'Component deleted successfully.', 'spider-boxes' ),
-			)
-		);
-	}
-
-	/**
-	 * Create component with defaults
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function create_component_with_defaults( $request ) {
-		$params = $request->get_json_params();
-
-		if ( empty( $params ) ) {
-			return new WP_Error( 'missing_data', __( 'Request data is required.', 'spider-boxes' ), array( 'status' => 400 ) );
-		}
-
-		$required_fields = array( 'type', 'id' );
-		foreach ( $required_fields as $field ) {
-			if ( empty( $params[ $field ] ) ) {
-				return new WP_Error( 'missing_field', sprintf( __( 'Missing required field: %s', 'spider-boxes' ), $field ), array( 'status' => 400 ) );
-			}
-		}
-
-		$component_registry = spider_boxes()->get_container()->get( 'componentRegistry' );
-		$success            = $component_registry->create_component_with_defaults(
-			$params['type'],
-			$params['id'],
+		$section_id = absint( $params['section_id'] ?? 0 );
+		$created    = $this->factory->create_with_defaults(
+			sanitize_key( (string) $params['type'] ),
+			$section_id,
 			$params
 		);
 
-		if ( ! $success ) {
-			return new WP_Error( 'creation_failed', __( 'Failed to create component with defaults.', 'spider-boxes' ), array( 'status' => 500 ) );
+		return $this->success_response( $created, __( 'Component created.', 'spider-boxes' ), 201 );
+	}
+
+	public function update_component( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'component' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Component not found.', 'spider-boxes' ), 404 );
 		}
 
-		return rest_ensure_response(
+		$params = $this->params( $request );
+		$repo->update(
+			(int) $row['id'],
 			array(
-				'success' => true,
-				'message' => __( 'Component created with defaults successfully.', 'spider-boxes' ),
+				'title'       => sanitize_text_field( (string) ( $params['title'] ?? $row['title'] ) ),
+				'description' => sanitize_textarea_field( (string) ( $params['description'] ?? $row['description'] ) ),
+				'settings'    => $params['settings'] ?? $row['settings'],
+				'sort_order'  => (int) ( $params['sort_order'] ?? $row['sort_order'] ),
+				'is_active'   => isset( $params['is_active'] ) ? (int) (bool) $params['is_active'] : (int) $row['is_active'],
 			)
 		);
+
+		return $this->success_response( $repo->find( (int) $row['id'] ) );
+	}
+
+	public function delete_component( WP_REST_Request $request ) {
+		$repo = DatabaseManager::get_repository( 'component' );
+		$row  = $repo->find_by_id_or_slug( $request->get_param( 'id' ) );
+		if ( ! $row ) {
+			return $this->error_response( 'not_found', __( 'Component not found.', 'spider-boxes' ), 404 );
+		}
+		$repo->delete( (int) $row['id'] );
+		return $this->success_response( array( 'deleted' => true ) );
 	}
 }

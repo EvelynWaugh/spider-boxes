@@ -11,21 +11,35 @@
     ],
     "minimum-stability": "stable",
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.3",
         "php-di/php-di": "^7.0.11",
         "illuminate/collections": "^12.17.0",
         "stellarwp/db": "^1.1.1"
     },
     "require-dev": {
-        "phpunit/phpunit": "^10.0"
+        "phpunit/phpunit": "^10.0",
+        "brain/monkey": "^2.6",
+        "mockery/mockery": "^1.6"
     },
     "autoload": {
         "psr-4": {
             "SpiderBoxes\\": "includes/"
+        },
+        "files": [
+            "includes/functions.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SpiderBoxes\\Tests\\": "tests/"
         }
     },
     "config": {
         "optimize-autoloader": true,
-        "classmap-authoritative": true
+        "classmap-authoritative": false
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test:unit": "phpunit --testsuite Unit"
     }
 }

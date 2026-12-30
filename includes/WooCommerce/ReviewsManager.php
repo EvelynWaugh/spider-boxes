@@ -26,10 +26,8 @@ class ReviewsManager {
 	/**
 	 * Constructor
 	 */
-	public function __construct() {
-		// Initialize field registry
-		$this->field_registry = spider_boxes()->get_container()->get( FieldRegistry::class );
-
+	public function __construct( ?FieldRegistry $field_registry = null ) {
+		$this->field_registry = $field_registry ?? spider_boxes()->get( FieldRegistry::class );
 		add_action( 'init', array( $this, 'init_hooks' ) );
 	}
 
@@ -129,7 +127,7 @@ class ReviewsManager {
 
 		$comment_status = $comment->comment_approved;
 		if ( $comment_status === '1' ) {
-			$comment_status = 'approve';
+			$comment_status = 'approved';
 		} elseif ( $comment_status === '0' ) {
 			$comment_status = 'hold';
 		} elseif ( $comment_status === 'spam' ) {
@@ -224,6 +222,9 @@ class ReviewsManager {
 
 		if ( isset( $data['status'] ) ) {
 
+			if ( 'approved' === $data['status'] ) {
+				$data['status'] = 'approve';
+			}
 			$valid_statuses = array( 'approve', 'hold', 'spam', 'trash' );
 			if ( ! in_array( $data['status'], $valid_statuses, true ) ) {
 				return new \WP_Error(
@@ -701,7 +702,7 @@ class ReviewsManager {
 				'description' => esc_html__( 'The approval status of the review', 'spider-boxes' ),
 				'value'       => 'hold',
 				'options'     => array(
-					'approve' => esc_html__( 'Approved', 'spider-boxes' ),
+					'approved' => esc_html__( 'Approved', 'spider-boxes' ),
 					'hold'    => esc_html__( 'Hold', 'spider-boxes' ),
 					'spam'    => esc_html__( 'Spam', 'spider-boxes' ),
 					'trash'   => esc_html__( 'Trash', 'spider-boxes' ),

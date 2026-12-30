@@ -1,63 +1,35 @@
 <?php
 /**
- * Text Field
+ * Text field.
  *
  * @package SpiderBoxes\Fields
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Fields;
 
-/**
- * Text Field Class
- */
 class TextField extends BaseField {
 
-	/**
-	 * Get default configuration
-	 *
-	 * @return array
-	 */
-	protected function get_defaults() {
-		return array_merge(
-			parent::get_defaults(),
-			array(
-				'type'        => 'text',
-				'placeholder' => '',
-			)
-		);
+	protected function get_defaults(): array {
+		return array_merge( parent::get_defaults(), array( 'type' => 'text', 'placeholder' => '' ) );
 	}
 
-	/**
-	 * Render field
-	 *
-	 * @param mixed $value Current value
-	 * @return string
-	 */
-	public function render( $value = null ) {
-		$value = $value !== null ? $value : $this->config['value'];
-
+	public function render( mixed $value = null ): string {
+		$value = $value ?? $this->config['value'];
 		$attrs = array(
 			'type'  => 'text',
-			'value' => $value,
+			'value' => (string) $value,
 			'class' => 'spider-boxes-text-field',
 		);
-
 		if ( ! empty( $this->config['placeholder'] ) ) {
 			$attrs['placeholder'] = $this->config['placeholder'];
 		}
 
-		$content = '<input' . $this->get_attributes( $attrs ) . ' />';
-
-		return $this->wrap_field( $content );
+		return $this->wrap_field( '<input' . $this->get_attributes( $attrs ) . ' />' );
 	}
 
-	/**
-	 * Sanitize field value
-	 *
-	 * @param mixed $value Raw value
-	 * @return string
-	 */
-	public function sanitize( $value ) {
-		return sanitize_text_field( $value );
+	public function sanitize( mixed $value ): string {
+		return sanitize_text_field( (string) $value );
 	}
 }

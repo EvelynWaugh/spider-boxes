@@ -1,88 +1,65 @@
 <?php
 /**
- * Base REST Controller
+ * Base REST controller.
  *
  * @package SpiderBoxes\API\Controllers
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\API\Controllers;
 
+use SpiderBoxes\API\Middleware\PermissionMiddleware;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
-use WP_Error;
 
-/**
- * Base Controller Class
- */
 abstract class BaseController {
 
-	/**
-	 * API namespace
-	 *
-	 * @var string
-	 */
-	protected $namespace = 'spider-boxes/v1';
+	protected string $namespace = 'spider-boxes/v1';
 
-	/**
-	 * Check permissions for API access
-	 *
-	 * @param WP_REST_Request $request Request object
-	 * @return bool
-	 */
-	public function check_permissions( $request ) {
-		return apply_filters( 'spider_boxes_rest_permissions', current_user_can( 'manage_options' ), $request );
+	public function check_permissions( WP_REST_Request $request ): bool {
+		return (bool) apply_filters( 'spider_boxes_rest_permissions', PermissionMiddleware::can_manage(), $request );
 	}
 
 	/**
-	 * Validate required fields
-	 *
-	 * @param array $params Request parameters
-	 * @param array $required_fields Required field names
-	 * @return WP_Error|null
+	 * @param mixed $data Response data.
 	 */
-	protected function validate_required_fields( $params, $required_fields ) {
-		foreach ( $required_fields as $field ) {
-			if ( empty( $params[ $field ] ) ) {
-				return new WP_Error(
-					'missing_field',
-					sprintf( __( 'Missing required field: %s', 'spider-boxes' ), $field ),
-					array( 'status' => 400 )
-				);
+	protected function success_response( mixed $data = null, string $message = '', int $status = 200 ): WP_REST_Response {
+		$response = array( 'success' => true );
+		if ( null !== $data ) {
+			$response['data'] = $data;
+		}
+		if ( '' !== $message ) {
+			$response['message'] = $message;
+		}
+
+		return new WP_REST_Response( $response, $status );
+	}
+
+	protected function error_response( string $code, string $message, int $status = 400 ): WP_Error {
+		return new WP_Error( $code, $message, array( 'status' => $status ) );
+	}
+
+	/**
+	 * @param array<string, mixed> $params Request params.
+	 * @param array<int, string>   $required Required keys.
+	 */
+	protected function validate_required_fields( array $params, array $required ): ?WP_Error {
+		foreach ( $required as $field ) {
+			if ( ! isset( $params[ $field ] ) || '' === $params[ $field ] ) {
+				return $this->error_response( 'missing_field', sprintf( __( 'Missing required field: %s', 'spider-boxes' ), $field ) );
 			}
 		}
+
 		return null;
 	}
 
 	/**
-	 * Create success response
-	 *
-	 * @param mixed  $data Response data
-	 * @param string $message Success message
-	 * @return WP_REST_Response
+	 * @return array<string, mixed>
 	 */
-	protected function success_response( $data = null, $message = '' ) {
-		$response = array( 'success' => true );
-
-		if ( $data !== null ) {
-			$response['data'] = $data;
-		}
-
-		if ( ! empty( $message ) ) {
-			$response['message'] = $message;
-		}
-
-		return rest_ensure_response( $response );
-	}
-
-	/**
-	 * Create error response
-	 *
-	 * @param string $code Error code
-	 * @param string $message Error message
-	 * @param int    $status HTTP status code
-	 * @return WP_Error
-	 */
-	protected function error_response( $code, $message, $status = 400 ) {
-		return new WP_Error( $code, $message, array( 'status' => $status ) );
+	protected function params( WP_REST_Request $request ): array {
+		$json = $request->get_json_params();
+		return is_array( $json ) && array() !== $json ? $json : $request->get_params();
 	}
 }

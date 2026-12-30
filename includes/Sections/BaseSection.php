@@ -1,136 +1,81 @@
 <?php
 /**
- * Base Section
+ * Base section renderer.
  *
- * @package SpiderBoxes
+ * @package SpiderBoxes\Sections
  */
+
+declare(strict_types=1);
 
 namespace SpiderBoxes\Sections;
 
-use SpiderBoxes\Core\FieldRegistry;
-use SpiderBoxes\Core\ComponentRegistry;
+use SpiderBoxes\Core\ComponentFactory;
+use SpiderBoxes\Core\FieldFactory;
 
-if ( ! defined( 'ABSPATH' ) ) {
-	exit;
-}
-
-/**
- * Base Section Abstract Class
- */
 abstract class BaseSection {
 
 	/**
-	 * Section type
-	 *
-	 * @var string
+	 * @param array<string, mixed> $config Section tree config.
 	 */
-	protected $type;
+	public function __construct(
+		protected array $config,
+		protected FieldFactory $field_factory,
+		protected ComponentFactory $component_factory
+	) {}
 
 	/**
-	 * Section configuration
-	 *
-	 * @var array
+	 * @param array<string, mixed> $values Field values.
 	 */
-	protected $config = array();
+	abstract public function render( array $values = array() ): string;
 
 	/**
-	 * Field registry instance
-	 *
-	 * @var FieldRegistry
+	 * @param array<string, mixed> $values Field values.
 	 */
-	protected $field_registry;
+	protected function render_tree( array $values ): string {
+		$html = '';
 
-	/**
-	 * Component registry instance
-	 *
-	 * @var ComponentRegistry
-	 */
-	protected $component_registry;
+		foreach ( (array) ( $this->config['fields'] ?? array() ) as $field_config ) {
+			$field_id = (string) ( $field_config['slug'] ?? $field_config['id'] ?? '' );
+			$field    = $this->field_factory->make( $field_id, $field_config );
+			if ( $field ) {
+				$html .= $field->render( $values[ $field_id ] ?? ( $field_config['value'] ?? '' ) );
+			}
+		}
 
-	/**
-	 * Constructor
-	 *
-	 * @param FieldRegistry     $field_registry     Field registry instance.
-	 * @param ComponentRegistry $component_registry Component registry instance.
-	 */
-	public function __construct( FieldRegistry $field_registry, ComponentRegistry $component_registry ) {
-		$this->field_registry     = $field_registry;
-		$this->component_registry = $component_registry;
+		foreach ( (array) ( $this->config['components'] ?? array() ) as $component_config ) {
+			$component_id = (string) ( $component_config['slug'] ?? $component_config['id'] ?? '' );
+			$component    = $this->component_factory->make( $component_id, $component_config );
+			if ( $component ) {
+				$html .= $component->render( $values );
+			}
+		}
+
+		return $html;
 	}
 
 	/**
-	 * Get section type
-	 *
-	 * @return string
+	 * @param array<string, mixed> $values Submitted values.
+	 * @return array<string, mixed>
 	 */
-	public function get_type() {
-		return $this->type;
-	}
+	public function sanitize( array $values ): array {
+		$sanitized = array();
 
-	/**
-	 * Set section configuration
-	 *
-	 * @param array $config Configuration array.
-	 */
-	public function set_config( array $config ) {
-		$this->config = $config;
-	}
+		foreach ( (array) ( $this->config['fields'] ?? array() ) as $field_config ) {
+			$field_id = (string) ( $field_config['slug'] ?? $field_config['id'] ?? '' );
+			$field    = $this->field_factory->make( $field_id, $field_config );
+			if ( $field && array_key_exists( $field_id, $values ) ) {
+				$sanitized[ $field_id ] = $field->sanitize( $values[ $field_id ] );
+			}
+		}
 
-	/**
-	 * Get section configuration
-	 *
-	 * @return array
-	 */
-	public function get_config() {
-		return $this->config;
-	}
+		foreach ( (array) ( $this->config['components'] ?? array() ) as $component_config ) {
+			$component_id = (string) ( $component_config['slug'] ?? $component_config['id'] ?? '' );
+			$component    = $this->component_factory->make( $component_id, $component_config );
+			if ( $component ) {
+				$sanitized = array_merge( $sanitized, $component->sanitize( $values ) );
+			}
+		}
 
-	/**
-	 * Render the section
-	 *
-	 * @param array $value Current values.
-	 * @return string
-	 */
-	abstract public function render( $value = array() );
-
-	/**
-	 * Sanitize section values
-	 *
-	 * @param mixed $value Value to sanitize.
-	 * @return mixed
-	 */
-	abstract public function sanitize( $value );
-
-	/**
-	 * Validate section values
-	 *
-	 * @param mixed $value Value to validate.
-	 * @return bool|WP_Error
-	 */
-	abstract public function validate( $value );
-
-	/**
-	 * Get section schema for REST API
-	 *
-	 * @return array
-	 */
-	public function get_schema() {
-		return array(
-			'type'        => $this->type,
-			'description' => $this->config['description'] ?? '',
-			'properties'  => $this->get_properties_schema(),
-		);
-	}
-
-	/**
-	 * Get properties schema
-	 *
-	 * @return array
-	 */
-	protected function get_properties_schema() {
-		return array(
-			'type'                 => 'object',
-			'additionalProperties' => true,
-		);
+		return $sanitized;
 	}
 }

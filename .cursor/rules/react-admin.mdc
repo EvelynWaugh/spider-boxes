@@ -1,0 +1,14 @@
+---
+description: React admin and builder conventions
+globs: src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# React admin
+
+- Use the `@/` alias, `useAPI()`, and TanStack Query.
+- `useAPI()` unwraps `{ success, data }`. Type the unwrapped payload.
+- The section builder saves with `PUT /sections/{id}/tree` and `{ nodes }`.
+- Keep builder nesting rules aligned with PHP: fields only on section, column, pane, or tab.
+- Prefer toasts and confirm dialogs over `console.log` and `window.confirm`.
+- Run `pnpm type-check` and `pnpm build` after UI changes.

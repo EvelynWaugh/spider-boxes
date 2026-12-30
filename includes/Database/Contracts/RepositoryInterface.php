@@ -1,63 +1,40 @@
 <?php
 /**
- * Repository Interface
+ * Repository contract.
  *
  * @package SpiderBoxes\Database\Contracts
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Database\Contracts;
 
-/**
- * Repository Interface
- */
+use Illuminate\Support\Collection;
+
 interface RepositoryInterface {
 
 	/**
-	 * Find a record by ID
-	 *
-	 * @param mixed $id Record ID.
-	 * @return array|null
+	 * @return array<string, mixed>|null
 	 */
-	public function find( $id );
+	public function find( int|string $id ): ?array;
 
 	/**
-	 * Get all records
-	 *
-	 * @param array $filters Optional filters.
-	 * @return array
+	 * @param array<string, mixed> $filters Optional filters.
 	 */
-	public function all( $filters = array() );
+	public function all( array $filters = array() ): Collection;
 
 	/**
-	 * Create a new record
-	 *
-	 * @param array $data Record data.
-	 * @return bool|int
+	 * @param array<string, mixed> $data Record data.
+	 * @return int|false Insert id or false.
 	 */
-	public function create( $data );
+	public function create( array $data ): int|false;
 
 	/**
-	 * Update a record
-	 *
-	 * @param mixed $id Record ID.
-	 * @param array $data Updated data.
-	 * @return bool
+	 * @param array<string, mixed> $data Updated data.
 	 */
-	public function update( $id, $data );
+	public function update( int|string $id, array $data ): bool;
 
-	/**
-	 * Delete a record
-	 *
-	 * @param mixed $id Record ID.
-	 * @return bool
-	 */
-	public function delete( $id );
+	public function delete( int|string $id ): bool;
 
-	/**
-	 * Check if a record exists
-	 *
-	 * @param mixed $id Record ID.
-	 * @return bool
-	 */
-	public function exists( $id );
+	public function exists( int|string $id ): bool;
 }

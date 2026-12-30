@@ -1,40 +1,29 @@
 <?php
 /**
- * Meta Repository
+ * Custom meta repository.
  *
  * @package SpiderBoxes\Database\Repositories
  */
 
+declare(strict_types=1);
+
 namespace SpiderBoxes\Database\Repositories;
 
-use SpiderBoxes\Database\Repositories\BaseRepository;
 use StellarWP\DB\DB;
 
-/**
- * Meta Repository Class
- */
 class MetaRepository extends BaseRepository {
 
-	/**
-	 * Table name
-	 *
-	 * @var string
-	 */
-	protected $table = 'spider_boxes_meta';
+	protected string $table = 'spider_boxes_meta';
 
 	/**
-	 * Serializable fields
-	 *
-	 * @var array
+	 * @var array<int, string>
 	 */
-	protected $serializable = array( 'meta_value' );
+	protected array $serializable = array( 'meta_value' );
 
 	/**
-	 * Fillable fields
-	 *
-	 * @var array
+	 * @var array<int, string>
 	 */
-	protected $fillable = array(
+	protected array $fillable = array(
 		'object_id',
 		'object_type',
 		'meta_key',
@@ -42,145 +31,55 @@ class MetaRepository extends BaseRepository {
 		'context',
 	);
 
-	/**
-	 * Get meta value
-	 *
-	 * @param int    $object_id Object ID.
-	 * @param string $object_type Object type.
-	 * @param string $meta_key Meta key.
-	 * @param string $context Context.
-	 * @return mixed
-	 */
-	public function get_meta( $object_id, $object_type, $meta_key, $context = 'default' ) {
-		try {
-			$result = DB::table( $this->table )
-				->select( 'meta_value' )
-				->where( 'object_id', $object_id )
-				->where( 'object_type', $object_type )
-				->where( 'meta_key', $meta_key )
-				->where( 'context', $context )
-				->get( ARRAY_A );
+	public function get_value( int $object_id, string $object_type, string $meta_key, string $context = 'default' ): mixed {
+		$row = DB::table( $this->table )
+			->where( 'object_id', $object_id )
+			->where( 'object_type', $object_type )
+			->where( 'meta_key', $meta_key )
+			->where( 'context', $context )
+			->get( ARRAY_A );
 
-			if ( ! $result ) {
-				return null;
-			}
-
-			return maybe_unserialize( $result['meta_value'] );
-
-		} catch ( \Exception $e ) {
-			error_log( 'Spider Boxes: Failed to get meta: ' . $e->getMessage() );
+		if ( ! $row ) {
 			return null;
 		}
+
+		return maybe_unserialize( $row['meta_value'] );
 	}
 
-	/**
-	 * Save meta value
-	 *
-	 * @param int    $object_id Object ID.
-	 * @param string $object_type Object type.
-	 * @param string $meta_key Meta key.
-	 * @param mixed  $meta_value Meta value.
-	 * @param string $context Context.
-	 * @return bool
-	 */
-	public function save_meta( $object_id, $object_type, $meta_key, $meta_value, $context = 'default' ) {
-		$data = array(
+	public function save_value( int $object_id, string $object_type, string $meta_key, mixed $meta_value, string $context = 'default' ): bool {
+		$existing = DB::table( $this->table )
+			->where( 'object_id', $object_id )
+			->where( 'object_type', $object_type )
+			->where( 'meta_key', $meta_key )
+			->where( 'context', $context )
+			->get( ARRAY_A );
+
+		$payload = array(
 			'object_id'   => $object_id,
 			'object_type' => $object_type,
 			'meta_key'    => $meta_key,
-			'meta_value'  => $meta_value,
+			'meta_value'  => maybe_serialize( $meta_value ),
 			'context'     => $context,
 		);
 
-		// Check if meta exists
-		$existing = $this->find_meta_record( $object_id, $object_type, $meta_key, $context );
-
 		if ( $existing ) {
-			return $this->update( $existing['id'], array( 'meta_value' => $meta_value ) );
-		} else {
-			return $this->create( $data ) !== false;
+			$result = DB::table( $this->table )
+				->where( 'id', $existing['id'] )
+				->update( $payload );
+			return false !== $result;
 		}
+
+		return false !== $this->create( $payload );
 	}
 
-	/**
-	 * Delete meta by meta key
-	 *
-	 * @param string $meta_key Meta key.
-	 * @param string $context Optional context.
-	 * @return bool
-	 */
-	public function delete_by_meta_key( $meta_key, $context = '' ) {
-		try {
-			$query = DB::table( $this->table )
-				->where( 'meta_key', $meta_key );
+	public function delete_value( int $object_id, string $object_type, string $meta_key, string $context = 'default' ): bool {
+		$result = DB::table( $this->table )
+			->where( 'object_id', $object_id )
+			->where( 'object_type', $object_type )
+			->where( 'meta_key', $meta_key )
+			->where( 'context', $context )
+			->delete();
 
-			if ( ! empty( $context ) ) {
-				$query->where( 'context', $context );
-			}
-
-			$result = $query->delete();
-
-			return $result !== false;
-
-		} catch ( \Exception $e ) {
-			error_log( 'Spider Boxes: Failed to delete meta by key: ' . $e->getMessage() );
-			return false;
-		}
-	}
-
-	/**
-	 * Get all meta for an object
-	 *
-	 * @param int    $object_id Object ID.
-	 * @param string $object_type Object type.
-	 * @param string $context Context.
-	 * @return array
-	 */
-	public function get_object_meta( $object_id, $object_type, $context = 'default' ) {
-		try {
-			$results = DB::table( $this->table )
-				->where( 'object_id', $object_id )
-				->where( 'object_type', $object_type )
-				->where( 'context', $context )
-				->getAll( ARRAY_A );
-
-			if ( ! $results ) {
-				return array();
-			}
-
-			$meta = array();
-			foreach ( $results as $result ) {
-				$meta[ $result['meta_key'] ] = maybe_unserialize( $result['meta_value'] );
-			}
-
-			return $meta;
-
-		} catch ( \Exception $e ) {
-			error_log( 'Spider Boxes: Failed to get object meta: ' . $e->getMessage() );
-			return array();
-		}
-	}
-
-	/**
-	 * Find meta record
-	 *
-	 * @param int    $object_id Object ID.
-	 * @param string $object_type Object type.
-	 * @param string $meta_key Meta key.
-	 * @param string $context Context.
-	 * @return array|null
-	 */
-	private function find_meta_record( $object_id, $object_type, $meta_key, $context ) {
-		try {
-			return DB::table( $this->table )
-				->where( 'object_id', $object_id )
-				->where( 'object_type', $object_type )
-				->where( 'meta_key', $meta_key )
-				->where( 'context', $context )
-				->get( ARRAY_A );
-
-		} catch ( \Exception $e ) {
-			return null;
-		}
+		return false !== $result;
 	}
 }

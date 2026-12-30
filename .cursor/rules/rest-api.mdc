@@ -1,0 +1,14 @@
+---
+description: REST response and permission conventions
+globs: includes/API/**/*.php
+alwaysApply: false
+---
+
+# REST
+
+- Return `BaseController::success_response( $data )` so clients receive `{ success, data }`.
+- Look up records by numeric id or slug.
+- Create endpoints must not require a client-supplied id or `"new"`.
+- Config routes return `config_fields`.
+- Admin CRUD uses `manage_options`. Value routes use `PermissionMiddleware::can_edit_object()`.
+- Register review routes only when WooCommerce is active.
